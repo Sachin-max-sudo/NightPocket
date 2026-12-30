@@ -1,0 +1,73 @@
+name: Report a bug
+description: Report a problem with playback, brightness, controls or recovery.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Get back to your screen first.** In the Android overlay, hold two fingers still for two seconds. With Swipe Guard, use Android's unpin action. On Mac press Control + Option + Command + N. On Windows press Ctrl + Alt + Shift + N.
+
+        English and Hindi are welcome. Reports are public. Remove personal data and crop screenshots. Do not post passwords, tokens, private notifications or security vulnerabilities here.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: NightPocket version, OS version and device model
+      placeholder: "0.7.0-beta, Android 16, HyperOS, Redmi Note 14 Pro+"
+      description: Do not include a serial number, account name or IMEI. Use “unknown” for missing details.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What went wrong?
+      options:
+        - Starting the shield or adding the tile
+        - Unexpected exit or display waking up
+        - Exiting the shield or restoring brightness
+        - Media paused or lost focus
+        - Accidental taps or clicks
+        - System bars, notifications or Control Center
+        - Multiple displays or keep-awake
+        - Installation, build or other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the selected mode, how you started it and whether it happens every time. Do not retry an unsafe step.
+      placeholder: |
+        1. Select Fullscreen and leave Pocket sensor off.
+        2. Start audio and tap the Quick Settings tile.
+        3. Lift the phone without touching the screen.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What actually happened?
+      description: Include how you got the screen back if the shield was active.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional test report or screenshot
+      description: Review and redact any report before pasting it. Avoid full system logs.

@@ -1,0 +1,4 @@
+<resources>
+    <string name="panel_assist">NightPocket · Panel Assist</string>
+    <string name="panel_description">Optional. During a black screen only, requests dismissal of an accidentally opened notification panel. Swipe again within 5 seconds to keep it open. Uses available system actions only. No screen contents, taps or messages are read or shared.</string>
+</resources>

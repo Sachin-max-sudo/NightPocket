@@ -1,0 +1,35 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+ <uses-permission android:name="android.permission.WAKE_LOCK"/>
+ <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+ <queries><package android:name="com.miui.securitycenter"/></queries>
+ <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+ <application android:label="NightPocket" android:icon="@mipmap/app_icon" android:roundIcon="@mipmap/app_icon" android:allowBackup="false" android:theme="@style/Night">
+  <activity android:name=".Main" android:exported="true" android:launchMode="singleTop">
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+   <intent-filter>
+    <action android:name="android.app.action.AUTOMATIC_ZEN_RULE"/>
+    <category android:name="android.intent.category.DEFAULT"/>
+   </intent-filter>
+  </activity>
+  <activity android:name=".Guard" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" android:theme="@style/Transparent" android:taskAffinity="in.nightpocket.beta.guard" android:excludeFromRecents="true" android:launchMode="singleTask" android:exported="false"/>
+  <activity android:name=".Trigger" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density" android:theme="@style/Transparent" android:taskAffinity="in.nightpocket.beta.trigger" android:excludeFromRecents="true" android:exported="false"/>
+  <activity android:name=".Confirm" android:theme="@style/Transparent" android:taskAffinity="in.nightpocket.beta.confirm" android:excludeFromRecents="true" android:exported="false"/>
+  <service android:name=".Shade" android:exported="false" android:foregroundServiceType="specialUse">
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started black touch shield over the current app, optional proximity wake lock. Ends on exit gesture, Stop notification action, or screen sleep."/>
+  </service>
+  <service android:name=".PanelAssist" android:exported="true" android:label="@string/panel_assist" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+   <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+   <meta-data android:name="android.accessibilityservice" android:resource="@xml/panel_assist"/>
+  </service>
+  <service android:name=".Quick" android:exported="true" android:icon="@drawable/moon" android:label="NightPocket" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+   <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+  </service>
+ </application>
+</manifest>

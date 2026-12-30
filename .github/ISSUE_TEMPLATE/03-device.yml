@@ -1,0 +1,58 @@
+name: Share a device test
+description: Tell us what worked on your phone, laptop or monitor.
+title: "[Device] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Passes and failures both help.** Use a short, supervised session. Stop if you cannot exit reliably.
+        This form is public. Read the report first and remove personal information. English and Hindi are welcome.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: App version, OS, device model and shield mode
+      placeholder: "0.1.0 beta, macOS 15, Apple Silicon, Dim, external monitor"
+    validations:
+      required: true
+  - type: dropdown
+    id: panel
+    attributes:
+      label: Display technology
+      options:
+        - Unknown
+        - LCD with backlight
+        - OLED or AMOLED
+        - Mixed or other
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How did the session go?
+      options:
+        - All the checks I tried passed
+        - Some checks failed
+        - I could not start a session
+        - I had trouble exiting
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: Your observations or a reviewed copy of the app report
+      description: Describe playback, brightness, unexpected wakes, notification visibility and exit. Mark checks you skipped as untested.
+      placeholder: |
+        Media continued. A top-right swipe opened Control Center.
+        The touch exit worked and brightness returned. Calls were untested.
+    validations:
+      required: true

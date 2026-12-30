@@ -1,0 +1,45 @@
+name: Suggest a feature
+description: Share an idea or propose a change to NightPocket.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **What would make NightPocket more useful to you?** English and Hindi are welcome.
+        This will be a public issue. Please leave out private messages, contact details and device identifiers.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which platform would benefit?
+      options:
+        - Android
+        - macOS
+        - Windows
+        - All platforms
+        - Documentation
+        - Other
+      multiple: true
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What are you trying to do?
+      description: Describe a situation where the current controls get in your way.
+      placeholder: "While listening to a lecture at night, I want to darken only my external display."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work?
+      description: Describe the change and what a successful result would look like.
+      placeholder: "Let me save a display preset and start it from the tray."
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried so far?
+      description: Mention a workaround or a simpler alternative, if you have one.
