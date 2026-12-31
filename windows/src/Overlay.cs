@@ -2,7 +2,7 @@ namespace NightPocket;
 internal sealed class Overlay:Form {
     readonly HoldGesture hold=new();
     readonly System.Windows.Forms.Timer timer=new(){Interval=50};
-    readonly Action exit;
+    readonly Action exit;bool cornerVisible;
     internal Overlay(Screen screen,int opacity,Action exit) {
         this.exit=exit;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
         StartPosition=FormStartPosition.Manual;Bounds=screen.Bounds;BackColor=Color.Black;
@@ -21,9 +21,14 @@ internal sealed class Overlay:Form {
     protected override void OnMouseDown(MouseEventArgs e){
         base.OnMouseDown(e);
         if(e.Button!=MouseButtons.Left)return;
+        if(cornerVisible&&Corner.Contains(e.Location)){exit();return;}
         hold.Begin(e.X,e.Y,Environment.TickCount64);Capture=true;timer.Start();
     }
-    protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);hold.Move(e.X,e.Y);}
+    Rectangle Corner=>new(Math.Max(0,ClientSize.Width-180),Math.Max(0,ClientSize.Height-52),170,42);
+    protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);hold.Move(e.X,e.Y);bool v=Corner.Contains(e.Location);if(v!=cornerVisible){cornerVisible=v;Invalidate(Corner);}}
+    protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);if(cornerVisible){cornerVisible=false;Invalidate(Corner);}}
+    protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button==MouseButtons.Left)exit();}
+    protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);if(cornerVisible){using var b=new SolidBrush(Color.FromArgb(70,70,70));e.Graphics.FillRectangle(b,Corner);TextRenderer.DrawText(e.Graphics,"Exit NightPocket",Font,Corner,Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);}}
     protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);hold.Cancel();timer.Stop();Capture=false;}
     protected override void OnMouseCaptureChanged(EventArgs e){base.OnMouseCaptureChanged(e);if(!Capture){hold.Cancel();timer.Stop();}}
     protected override void Dispose(bool disposing){if(disposing){timer.Dispose();}base.Dispose(disposing);}

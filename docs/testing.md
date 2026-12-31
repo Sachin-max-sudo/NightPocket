@@ -9,10 +9,10 @@ Start with an ordinary, non-sensitive task. Use a one-minute desktop timer, keep
 | Platform | Automated checks | Still needs a real device |
 | --- | --- | --- |
 | Android | SDK 36 resource linking and Java compilation, DEX generation, four JVM suites | HyperOS behaviour, gesture edges, heads-up banners, app playback, sensor changes and brightness |
-| macOS | Apple Silicon compilation, local signature verification and session controller tests | Visible panels, keyboard shortcut conflicts, sleep, Spaces, playback and multiple monitors |
-| Windows | x64 cross-build and 19 policy and pointer assertions | WinForms UI, real input, display scaling, monitor changes, lock and playback |
+| macOS | Apple Silicon compilation, local signature verification, session/lid recovery and updater tests | Visible panels, keyboard shortcut conflicts, sleep, Spaces, playback and multiple monitors |
+| Windows | x64 cross-build, policy, pointer and updater assertions | WinForms UI, real input, display scaling, monitor changes, lock and playback |
 
-These checks cover source behaviour and build output. No battery savings or hardware backlight measurements have been established.
+The previous short Mac lid/overlay test was observed on one Apple Silicon device; extended battery and cross-device testing remains necessary. Windows closed-lid mode requires the user to configure its native lid action; no automatic persistent power policy writes. Manual update checks are tested with synthetic release metadata; hardware sign-off does not follow from these tests. These checks cover source behaviour and build output. No battery savings or hardware backlight measurements have been established.
 
 ## A short compatibility test
 

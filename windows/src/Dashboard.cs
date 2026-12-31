@@ -3,200 +3,139 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 namespace NightPocket;
 internal sealed class Dashboard:Form {
-    static readonly Color Background=Color.FromArgb(13,20,35), Card=Color.FromArgb(23,34,53), Ink=Color.FromArgb(235,243,253),
-        Muted=Color.FromArgb(155,176,198), Accent=Color.FromArgb(97,218,194);
-    const int HotkeyId=18437;
-    readonly Button start=new(),stop=new(),settings=new(),copy=new(),language=new(),quit=new();
-    readonly Label section=Label("DISPLAY SHIELD",10,Accent,true), monitorTitle=Label("Monitor",11,Ink,true), appearanceTitle=Label("Appearance",11,Ink,true), timeoutTitle=Label("Emergency timeout",11,Ink,true), powerHint=Label("Only within this session. Windows power policy is unchanged.",9,Muted);
-    readonly NightHero hero=new();
-    readonly ComboBox displays=new(),duration=new(),mode=new();
-    readonly CheckBox awake=new();
-    readonly Label status=new(),timerLabel=new();
-    readonly NotifyIcon tray=new();
-    readonly ContextMenuStrip menu=new();
-    readonly ToolStripMenuItem toggleMenu=new("Start shield"), stopMenu=new("Stop shield");
-    readonly System.Windows.Forms.Timer poll=new(){Interval=180};
-    readonly SessionPolicy policy=new();
-    readonly List<Overlay> shields=[];
-    Screen[] screens=[];
-    bool keyReady,exiting,starting,awakeLease,restoreDashboard,disposed,hindi;
-    nint foreground;
-    System.Threading.Timer? watchdog;
-    ManualResetEventSlim? watchdogDone;
-    long startRequest;
-    readonly int[] durations=[1,5,15,30,60,120];
-    readonly int[] opacities=[100,85,60,35];
+    static readonly Color Background=Color.FromArgb(13,20,35), Card=Color.FromArgb(23,34,53), Ink=Color.FromArgb(235,243,253),Muted=Color.FromArgb(155,176,198), Accent=Color.FromArgb(97,218,194);
+    const int HotkeyA=18437,HotkeyB=18438;
+    readonly Button start=new(),stop=new(),settings=new(),copy=new(),language=new(),quit=new(),lidSettings=new(),shortcutButton=new(),updateButton=new();
+    readonly Label section=Label("DISPLAY SHIELD",10,Accent,true),monitorTitle=Label("Monitor",11,Ink,true),appearanceTitle=Label("Appearance",11,Ink,true),timeoutTitle=Label("Duration · minutes",11,Ink,true),powerHint=Label("Linked/Single · Windows lid action: Do nothing",9,Muted);
+    readonly NightHero hero=new();readonly ComboBox displays=new(),duration=new(),mode=new();readonly CheckBox awake=new(),standalone=new(),lidCheck=new();readonly Label status=new(),timerLabel=new();
+    readonly NotifyIcon tray=new();readonly ContextMenuStrip menu=new();readonly ToolStripMenuItem openMenu=new(),toggleMenu=new(),stopMenu=new(),awakeMenu=new(),lidMenu=new(),durationMenu=new(),updateMenu=new(),quitMenu=new();
+    readonly System.Windows.Forms.Timer poll=new(){Interval=180};readonly SessionPolicy shield=new();readonly LidSessionPolicy lid=new();readonly List<Overlay> shields=[];
+    Screen[] screens=[]; (string Name,Rectangle Bounds)[] originalDisplays=[]; ShortcutChoice shortcut=ShortcutChoice.Default;
+    bool keyReady,exiting,starting,restoreDashboard,disposed,hindi,standaloneAwake,lidClosed,suspended;int activeHotkey=HotkeyA; nint lidNotification,foreground;long startRequest,restoreDeadline,lastLidCheck,uiBeat,watchdogNonce;
+    CancellationTokenSource? updateCancellation;System.Threading.Timer? watchdog;WakeRequest appliedWake;readonly int[] durations=[1,5,15,30,60,120,240,480,720,1440];readonly int[] opacities=[100,85,60,35];
     internal Dashboard(){
-        var pref=Preferences.Read();hindi=pref.Hindi;
-        Text="NightPocket Windows · Beta";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
-        MaximizeBox=false;ClientSize=new Size(600,666);BackColor=Background;ForeColor=Ink;Font=new Font("Segoe UI",10);
-        AutoScaleMode=AutoScaleMode.Dpi;
-        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
-        Put(hero,18,18,564,125);
-        Put(section,24,157,420,24);
-        StyleButton(language,"Hindi",Card,Ink);Put(language,470,149,112,33);
-        var card=new Panel{BackColor=Card};Put(card,18,187,564,222);
-        Put(card,monitorTitle,16,10,180,27);
-        StyleCombo(displays);Put(card,displays,218,9,328,32);
-        RefreshDisplays(pref.AllDisplays?0:pref.MonitorIndex+1);
-        Put(card,appearanceTitle,16,57,180,27);
-        StyleCombo(mode);mode.Items.AddRange(["Pure black · pointer shield","85% shade · pointer shield","60% shade · pointer shield","35% shade · pointer shield"]);
-        mode.SelectedIndex=Math.Max(0,Array.IndexOf(opacities,pref.Opacity));Put(card,mode,218,55,328,32);
-        Put(card,timeoutTitle,16,104,200,27);
-        StyleCombo(duration);foreach(int minutes in durations)duration.Items.Add(minutes+" min");
-        duration.SelectedIndex=Math.Max(0,Array.IndexOf(durations,pref.Minutes));Put(card,duration,218,102,328,32);
-        awake.Text="Keep display and computer awake while shielding";awake.Checked=pref.KeepAwake;awake.ForeColor=Ink;
-        Put(card,awake,16,155,530,32);
-        Put(card,powerHint,16,188,530,26);
-        StyleButton(start,"Start shield",Accent,Background);Put(start,18,425,272,52);
-        StyleButton(stop,"Stop",Color.FromArgb(43,58,80),Ink);Put(stop,308,425,274,52);
-        status.ForeColor=Muted;status.AutoEllipsis=true;Put(status,24,487,550,46);
-        timerLabel.ForeColor=Accent;timerLabel.TextAlign=ContentAlignment.MiddleLeft;Put(timerLabel,24,532,550,24);
-        StyleButton(settings,"Notification settings",Card,Ink);Put(settings,18,568,272,36);
-        StyleButton(copy,"Copy compatibility report",Card,Ink);Put(copy,308,568,274,36);
-        StyleButton(quit,"Quit NightPocket",Card,Ink);Put(quit,308,616,274,35);
-        language.Click+=(_,_)=>{hindi=!hindi;SavePreferences();ApplyLanguage();};
-        quit.Click+=(_,_)=>{exiting=true;SavePreferences();Close();};
-        start.Click+=(_,_)=>BeginShield();stop.Click+=(_,_)=>StopShield(EndReason.User);
-        settings.Click+=(_,_)=>{if(policy.Active||starting)StopShield(EndReason.User);try{Process.Start(new ProcessStartInfo("ms-settings:notifications"){UseShellExecute=true});}catch{ShowStatus("Open Windows Settings → System → Notifications manually.");}};
-        copy.Click+=(_,_)=>CopyReport();
-        menu.Items.Add("Open NightPocket",null,(_,_)=>{if(policy.Active||starting)StopShield(EndReason.User);Reveal();});
-        menu.Items.Add(toggleMenu);menu.Items.Add(stopMenu);menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Exit NightPocket",null,(_,_)=>{exiting=true;Close();});
-        toggleMenu.Click+=(_,_)=>{if(policy.Active||starting)StopShield(EndReason.User);else BeginShield();};
-        stopMenu.Click+=(_,_)=>StopShield(EndReason.User);
-        tray.Icon=Icon;tray.Text="NightPocket Windows Beta";tray.ContextMenuStrip=menu;
-        tray.DoubleClick+=(_,_)=>{if(policy.Active||starting)StopShield(EndReason.User);Reveal();};
+        var pref=Preferences.Read();hindi=pref.Hindi;var saved=new ShortcutChoice(pref.ExitModifiers,pref.ExitKey);if(saved.Valid)shortcut=saved;
+        Text="NightPocket Windows · Beta";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;ClientSize=new Size(620,782);AutoScroll=true;BackColor=Background;ForeColor=Ink;Font=new Font("Segoe UI",10);AutoScaleMode=AutoScaleMode.Dpi;Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)??SystemIcons.Application;
+        Put(hero,18,18,584,125);Put(section,24,154,420,24);StyleButton(language,"हिंदी",Card,Ink);Put(language,490,149,112,33);
+        var card=new Panel{BackColor=Card};Put(card,18,187,584,324);
+        Put(card,monitorTitle,16,10,180,27);StyleCombo(displays);Put(card,displays,218,9,348,32);RefreshDisplays(pref.AllDisplays?0:pref.MonitorIndex+1);
+        Put(card,appearanceTitle,16,55,180,27);StyleCombo(mode);mode.Items.AddRange(["Pure black","85% shade","60% shade","35% shade"]);mode.SelectedIndex=Math.Max(0,Array.IndexOf(opacities,pref.Opacity));Put(card,mode,218,53,348,32);
+        Put(card,timeoutTitle,16,100,200,27);StyleCombo(duration);duration.DropDownStyle=ComboBoxStyle.DropDown;foreach(int n in durations)duration.Items.Add(n+" min");duration.Items.Add("Manual (until exit)");duration.Text=pref.Manual?"Manual (until exit)":Math.Clamp(pref.Minutes,1,1440)+" min";Put(card,duration,218,98,348,32);
+        awake.Text="Keep screen and PC awake during Black Screen";awake.Checked=pref.KeepAwake;Put(card,awake,16,140,550,30);
+        standalone.Text="Keep PC Awake (display may sleep)";standalone.AutoCheck=false;Put(card,standalone,16,174,550,30);
+        lidCheck.Text="Closed-Lid Awake";lidCheck.AutoCheck=false;Put(card,lidCheck,16,208,550,30);
+        Put(card,powerHint,16,243,550,25);StyleButton(lidSettings,"Windows lid settings",Background,Ink);Put(card,lidSettings,16,275,255,34);StyleButton(shortcutButton,shortcut.Label,Background,Ink);Put(card,shortcutButton,290,275,276,34);
+        foreach(var c in new[]{awake,standalone,lidCheck})c.ForeColor=Ink;
+        StyleButton(start,"Start shield",Accent,Background);Put(start,18,527,282,51);StyleButton(stop,"Stop",Color.FromArgb(43,58,80),Ink);Put(stop,318,527,284,51);
+        status.ForeColor=Muted;status.AutoEllipsis=true;Put(status,24,587,572,50);timerLabel.ForeColor=Accent;Put(timerLabel,24,640,572,24);
+        StyleButton(settings,"Notification settings",Card,Ink);Put(settings,18,670,282,36);StyleButton(copy,"Copy compatibility report",Card,Ink);Put(copy,318,670,284,36);StyleButton(updateButton,"Check for Updates",Card,Ink);Put(updateButton,18,722,282,35);StyleButton(quit,"Quit NightPocket",Card,Ink);Put(quit,318,722,284,35);
+        language.Click+=(_,_)=>{hindi=!hindi;SavePreferences();ApplyLanguage();};quit.Click+=(_,_)=>{exiting=true;SavePreferences();Close();};
+        start.Click+=(_,_)=>BeginShield();stop.Click+=(_,_)=>StopCurrent(EndReason.User);standalone.Click+=(_,_)=>ToggleStandalone();lidCheck.Click+=(_,_)=>ChooseLidMode();lidSettings.Click+=(_,_)=>OpenLidSettings();shortcutButton.Click+=(_,_)=>ChangeShortcut();
+        settings.Click+=(_,_)=>{if(shield.Active||starting)StopShield(EndReason.User);try{Process.Start(new ProcessStartInfo("ms-settings:notifications"){UseShellExecute=true});}catch{ShowStatus("Open Windows Settings → System → Notifications manually.");}};copy.Click+=(_,_)=>CopyReport();updateButton.Click+=(_,_)=>CheckUpdates();
+        menu.Items.AddRange([openMenu,toggleMenu,stopMenu,new ToolStripSeparator(),awakeMenu,lidMenu,durationMenu,new ToolStripSeparator(),updateMenu,quitMenu]);
+        openMenu.Click+=(_,_)=>{if(shield.Active||starting)StopShield(EndReason.User);Reveal();};toggleMenu.Click+=(_,_)=>{if(shield.Active||starting||lid.Active)StopCurrent(EndReason.User);else BeginShield();};stopMenu.Click+=(_,_)=>StopCurrent(EndReason.User);awakeMenu.Click+=(_,_)=>ToggleStandalone();lidMenu.Click+=(_,_)=>ChooseLidMode();updateMenu.Click+=(_,_)=>CheckUpdates();quitMenu.Click+=(_,_)=>{exiting=true;Close();};
+        tray.Icon=Icon;tray.Text="NightPocket Windows Beta";tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>{if(shield.Active||starting)StopShield(EndReason.User);Reveal();};
         poll.Tick+=(_,_)=>Poll();
-        Shown+=(_,_)=>{keyReady=Native.RegisterHotKey(Handle,HotkeyId,Native.MOD_ALT|Native.MOD_CONTROL|Native.MOD_SHIFT|Native.MOD_NOREPEAT,(uint)Keys.N);tray.Visible=true;UpdateUi();
-            ShowStatus(keyReady?"Ready. Ctrl+Alt+Shift+N toggles shield. Hold mouse 2 seconds to exit.":"Emergency hotkey unavailable. Start disabled; close conflicting app and relaunch.");};
-        FormClosing+=(_,e)=>{if(e.CloseReason==CloseReason.UserClosing&&!exiting){e.Cancel=true;StopShield(EndReason.User);Hide();return;}exiting=true;StopShield(EndReason.Quit);};
-        SystemEvents.SessionSwitch+=SessionSwitch;SystemEvents.SessionEnding+=SessionEnding;
-        SystemEvents.PowerModeChanged+=PowerChanged;SystemEvents.DisplaySettingsChanged+=DisplayChanged;
-        ApplyLanguage();UpdateUi();
+        Shown+=(_,_)=>{keyReady=RegisterShortcut(activeHotkey,shortcut);if(!keyReady&&shortcut!=ShortcutChoice.Default){shortcut=ShortcutChoice.Default;keyReady=RegisterShortcut(activeHotkey,shortcut);}lidNotification=Native.RegisterLid(Handle);tray.Visible=true;UpdateUi();ShowStatus(keyReady?$"Ready. {shortcut.Label} · double-click or hold 2 seconds to exit.":"Emergency hotkey unavailable. Choose another shortcut.");};
+        FormClosing+=(_,e)=>{if(e.CloseReason==CloseReason.UserClosing&&!exiting){e.Cancel=true;updateCancellation?.Cancel();if(shield.Active||starting)StopShield(EndReason.User);Hide();return;}exiting=true;StopAll(EndReason.Quit);};
+        SystemEvents.SessionSwitch+=SessionSwitch;SystemEvents.SessionEnding+=SessionEnding;SystemEvents.PowerModeChanged+=PowerChanged;SystemEvents.DisplaySettingsChanged+=DisplayChanged;ApplyLanguage();UpdateUi();
     }
     string T(string en,string hi)=>hindi?hi:en;
-    void SavePreferences(){new Preferences{Minutes=durations[Math.Max(0,duration.SelectedIndex)],Opacity=opacities[Math.Max(0,mode.SelectedIndex)],KeepAwake=awake.Checked,AllDisplays=displays.SelectedIndex==0,MonitorIndex=Math.Max(0,displays.SelectedIndex-1),Hindi=hindi}.Write();}
+    bool TryDuration(out int minutes,out bool manual){string raw=duration.Text.Trim();manual=raw.StartsWith("Manual",StringComparison.OrdinalIgnoreCase)||raw.StartsWith("मैनुअल");if(manual){minutes=0;return true;}var first=raw.Split(' ',StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();return int.TryParse(first,out minutes)&&minutes is >=1 and <=1440;}
+    void SavePreferences(){if(!TryDuration(out int minutes,out bool manual))return;new Preferences{Minutes=minutes,Manual=manual,Opacity=opacities[Math.Max(0,mode.SelectedIndex)],KeepAwake=awake.Checked,AllDisplays=displays.SelectedIndex==0,MonitorIndex=Math.Max(0,displays.SelectedIndex-1),Hindi=hindi,ExitKey=shortcut.Key,ExitModifiers=shortcut.Modifiers}.Write();}
     void ApplyLanguage(){
-        int d=Math.Max(0,displays.SelectedIndex),m=Math.Max(0,mode.SelectedIndex),t=Math.Max(0,duration.SelectedIndex);
-        section.Text=T("DISPLAY SHIELD","स्क्रीन शील्ड");monitorTitle.Text=T("Monitor","मॉनिटर");appearanceTitle.Text=T("Appearance","स्क्रीन का रूप");timeoutTitle.Text=T("Emergency timeout","ऑटो स्टॉप टाइम");
-        awake.Text=T("Keep display and computer awake while shielding","शील्ड चालू रहने पर कंप्यूटर और स्क्रीन जागृत रखें");powerHint.Text=T("Only within this session. Windows power policy is unchanged.","सिर्फ इस सेशन में। Windows की पावर सेटिंग नहीं बदलेगी।");
-        mode.Items.Clear();mode.Items.AddRange(hindi?["पूरी तरह काली स्क्रीन","85% गहरी स्क्रीन","60% गहरी स्क्रीन","35% गहरी स्क्रीन"]:["Pure black · pointer shield","85% shade · pointer shield","60% shade · pointer shield","35% shade · pointer shield"]);mode.SelectedIndex=m;
-        duration.Items.Clear();foreach(int min in durations)duration.Items.Add(min+T(" min"," मिनट"));duration.SelectedIndex=t;
-        RefreshDisplays(d);start.Text=T("Start shield","शील्ड शुरू करें");stop.Text=T("Stop","बंद करें");settings.Text=T("Notification settings","नोटिफिकेशन सेटिंग");copy.Text=T("Copy compatibility report","टेस्ट रिपोर्ट कॉपी करें");quit.Text=T("Quit NightPocket","ऐप बंद करें");language.Text=T("हिंदी","English");
-        menu.Items[0].Text=T("Open NightPocket","NightPocket खोलें");menu.Items[4].Text=T("Exit NightPocket","ऐप बंद करें");stopMenu.Text=T("Stop shield","शील्ड बंद करें");
-        hero.Hindi=hindi;hero.Invalidate();UpdateUi();
+        int d=Math.Max(0,displays.SelectedIndex),m=Math.Max(0,mode.SelectedIndex);string durationText=duration.Text;section.Text=T("DISPLAY SHIELD","स्क्रीन शील्ड");monitorTitle.Text=T("Monitor","मॉनिटर");appearanceTitle.Text=T("Appearance","स्क्रीन का रूप");timeoutTitle.Text=T("Duration · minutes","अवधि · मिनट");
+        awake.Text=T("Keep screen and PC awake during Black Screen","Black Screen पर कंप्यूटर और स्क्रीन जागृत रखें");standalone.Text=T("Keep PC Awake (display may sleep)","PC जागता रखें (स्क्रीन सो सकती है)");lidCheck.Text=T("Closed-Lid Awake","बंद Lid में PC जागता रखें");powerHint.Text=T("Linked/Single · Windows lid action: Do nothing","Linked/Single · Windows lid action: Do nothing");
+        mode.Items.Clear();mode.Items.AddRange(hindi?["पूरी तरह काली स्क्रीन","85% गहरी स्क्रीन","60% गहरी स्क्रीन","35% गहरी स्क्रीन"]:["Pure black","85% shade","60% shade","35% shade"]);mode.SelectedIndex=m;duration.Text=durationText;RefreshDisplays(d);
+        start.Text=T("Start shield","शील्ड शुरू करें");stop.Text=T("Stop","बंद करें");settings.Text=T("Notification settings","नोटिफिकेशन सेटिंग");copy.Text=T("Copy compatibility report","टेस्ट रिपोर्ट कॉपी करें");quit.Text=T("Quit NightPocket","ऐप बंद करें");language.Text=T("हिंदी","English");lidSettings.Text=T("Windows lid settings","Windows lid सेटिंग");updateButton.Text=updateMenu.Text=T("Check for Updates","अपडेट जाँचें");
+        openMenu.Text=T("Open NightPocket","NightPocket खोलें");quitMenu.Text=T("Exit NightPocket","ऐप बंद करें");stopMenu.Text=T("Stop session","सेशन बंद करें");awakeMenu.Text=T("Keep PC Awake","PC जागता रखें");lidMenu.Text=T("Closed-Lid Awake","बंद Lid में जागता रखें");durationMenu.Text=T("Duration","अवधि");durationMenu.DropDownItems.Clear();foreach(int n in durations){var item=new ToolStripMenuItem(n+" min");item.Click+=(_,_)=>{duration.Text=n+" min";SavePreferences();};durationMenu.DropDownItems.Add(item);}var manualItem=new ToolStripMenuItem("Manual (until exit)");manualItem.Click+=(_,_)=>{duration.Text="Manual (until exit)";SavePreferences();};durationMenu.DropDownItems.Add(manualItem);hero.Hindi=hindi;hero.Invalidate();UpdateUi();
     }
-    void Put(Control c,int x,int y,int w,int h)=>Put(this,c,x,y,w,h);
-    static void Put(Control parent,Control c,int x,int y,int w,int h){c.SetBounds(x,y,w,h);parent.Controls.Add(c);}
+    void Put(Control c,int x,int y,int w,int h)=>Put(this,c,x,y,w,h);static void Put(Control parent,Control c,int x,int y,int w,int h){c.SetBounds(x,y,w,h);parent.Controls.Add(c);}
     static Label Label(string text,float size,Color color,bool bold=false)=>new(){Text=text,ForeColor=color,Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular),TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false};
     static void StyleButton(Button b,string text,Color bg,Color fg){b.Text=text;b.BackColor=bg;b.ForeColor=fg;b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderSize=0;b.Font=new Font("Segoe UI Semibold",10);b.Cursor=Cursors.Hand;}
     static void StyleCombo(ComboBox c){c.DropDownStyle=ComboBoxStyle.DropDownList;c.BackColor=Background;c.ForeColor=Ink;c.FlatStyle=FlatStyle.Flat;}
-    void RefreshDisplays(int prior=0){
-        screens=Screen.AllScreens.OrderByDescending(s=>s.Primary).ThenBy(s=>s.Bounds.X).ThenBy(s=>s.Bounds.Y).ToArray();
-        displays.Items.Clear();displays.Items.Add(T("All displays","सभी स्क्रीन"));
-        for(int i=0;i<screens.Length;i++){var s=screens[i];displays.Items.Add(T("Display","स्क्रीन")+$" {i+1} · {s.Bounds.Width}×{s.Bounds.Height}"+(s.Primary?T(" · primary"," · मुख्य"):""));}
-        displays.SelectedIndex=Math.Clamp(prior,0,displays.Items.Count-1);
-    }
-    void ShowStatus(string text)=>status.Text=text;
-    void Reveal(){if(exiting||disposed)return;Show();WindowState=FormWindowState.Normal;Activate();}
+    void RefreshDisplays(int prior=0){screens=Screen.AllScreens.OrderByDescending(s=>s.Primary).ThenBy(s=>s.Bounds.X).ThenBy(s=>s.Bounds.Y).ToArray();displays.Items.Clear();displays.Items.Add(T("All displays","सभी स्क्रीन"));for(int i=0;i<screens.Length;i++){var s=screens[i];displays.Items.Add(T("Display","स्क्रीन")+$" {i+1} · {s.Bounds.Width}×{s.Bounds.Height}");}displays.SelectedIndex=Math.Clamp(prior,0,displays.Items.Count-1);}
+    void ShowStatus(string text)=>status.Text=text;void Reveal(){if(exiting||disposed)return;Show();WindowState=FormWindowState.Normal;Activate();}
     void UpdateUi(){
-        bool running=policy.Active||starting;start.Enabled=keyReady&&!running;stop.Enabled=running;toggleMenu.Enabled=keyReady;
-        toggleMenu.Text=running?T("Stop shield","शील्ड बंद करें"):T("Start shield","शील्ड शुरू करें");stopMenu.Enabled=running;
-        displays.Enabled=mode.Enabled=duration.Enabled=awake.Enabled=!running;
-        timerLabel.Text=running?T("ESCAPE: Ctrl+Alt+Shift+N · hold mouse 2 sec","बाहर निकलें: Ctrl+Alt+Shift+N या माउस 2 सेकंड दबाएँ"):T("No automatic start · no administrator access · offline","ऑटो स्टार्ट नहीं · एडमिन एक्सेस नहीं · ऑफलाइन");
+        bool running=shield.Active||starting||lid.Active;start.Enabled=keyReady&&!running;stop.Enabled=running||lid.Checked;toggleMenu.Enabled=keyReady;toggleMenu.Text=running?T("Stop session","सेशन बंद करें"):T("Start shield","शील्ड शुरू करें");stopMenu.Enabled=running||lid.Checked;
+        displays.Enabled=mode.Enabled=duration.Enabled=awake.Enabled=shortcutButton.Enabled=durationMenu.Enabled=!running;standalone.Checked=standaloneAwake;awakeMenu.Checked=standaloneAwake;lidCheck.Checked=lid.Checked;lidMenu.Checked=lid.Checked;lidCheck.Enabled=!starting;lidMenu.Enabled=!starting;shortcutButton.Text=shortcut.Label;updateButton.Enabled=updateMenu.Enabled=!running&&updateCancellation==null;
+        timerLabel.Text=running?$"Exit: {shortcut.Label} · double-click / 2-second hold":T("No automatic startup · manual update checks only","ऑटो स्टार्ट नहीं · अपडेट केवल मैन्युअल");
     }
-    async void BeginShield(){
-        if(exiting||starting||policy.Active||!keyReady)return;
-        if(!Native.OnDefaultDesktop()){ShowStatus("Cannot start outside the ordinary desktop.");return;}
-        if(screens.Length==0){ShowStatus("No display available.");return;}
-        starting=true;long request=++startRequest;UpdateUi();
-        bool visible=Visible;restoreDashboard=visible;Hide();
-        // Hide dashboard before capture so an already-playing app can remain active.
-        await Task.Delay(250);
-        if(exiting||request!=startRequest||!starting)return;
+    bool RegisterShortcut(int id,ShortcutChoice c)=>c.Valid&&Native.RegisterHotKey(Handle,id,c.Modifiers|Native.MOD_NOREPEAT,c.Key);
+    void ChangeShortcut(){if(shield.Active||starting||lid.Active)return;using var d=new ShortcutDialog(shortcut);if(d.ShowDialog(Visible?this:null)!=DialogResult.OK)return;var choice=d.Choice;if(choice==shortcut&&keyReady)return;int newId=activeHotkey==HotkeyA?HotkeyB:HotkeyA;if(!RegisterShortcut(newId,choice)){ShowStatus("Shortcut is unavailable; previous shortcut retained.");return;}if(keyReady)Native.UnregisterHotKey(Handle,activeHotkey);activeHotkey=newId;shortcut=choice;keyReady=true;SavePreferences();UpdateUi();ShowStatus("Shortcut updated: "+shortcut.Label);}
+    bool ApplyWake(){var wanted=WakeRequest.For(standaloneAwake,shield.Active&&shield.Options.KeepAwake,lid.Active);if(wanted==appliedWake)return true;if(!Native.SetAwake(wanted))return false;appliedWake=wanted;return true;}
+    void ToggleStandalone(){bool old=standaloneAwake;standaloneAwake=!old;if(!ApplyWake()){standaloneAwake=old;ShowStatus("Windows declined Keep PC Awake.");}else ShowStatus(standaloneAwake?"Keep PC Awake active; display may sleep.":"Keep PC Awake off.");UpdateUi();MaintainWatchdog();}
+    void ChooseLidMode(){
+        if(starting)return;if(lid.Checked){if(lid.Active&&lid.Mode==LidMode.Linked)StopShield(EndReason.User);else StopLid(EndReason.User);return;}
+        if(shield.Active){ShowStatus("Stop Black Screen first.");return;}
+        using var d=new ModeDialog();var decision=d.ShowDialog(Visible?this:null);if(decision==DialogResult.Yes){lid.ArmLinked();ShowStatus("Linked Mode ready · choose a timer and Start.");UpdateUi();return;}
+        if(decision!=DialogResult.No)return;if(!keyReady||!Native.OnDefaultDesktop()){ShowStatus("Ordinary desktop and emergency shortcut required.");return;}
+        if(!TryDuration(out int m,out bool manual)||manual){ShowStatus("Select a 1–120 minute timer for Closed-Lid Awake.");return;}
+        var err=lid.Begin(LidMode.Single,m,Native.ReadLidPower(),Environment.TickCount64);if(err!=null){lid.Stop();ShowLidError(err);return;}updateCancellation?.Cancel();if(!ApplyWake()){StopLid(EndReason.Failure);ShowStatus("Windows rejected display-awake request.");return;}SavePreferences();ShowStatus("Single Mode active · no Black Screen.");UpdateUi();MaintainWatchdog();
+    }
+    void ShowLidError(string error){UpdateUi();ShowStatus(error);if(!Visible)Reveal();if(error.Contains("Power Options")){var r=MessageBox.Show(this,error+"\n\nOpen Windows Power Options? NightPocket will not change your system setting automatically.","Closed-Lid Awake",MessageBoxButtons.YesNo,MessageBoxIcon.Information);if(r==DialogResult.Yes)OpenLidSettings();}}
+    async void CheckUpdates(){
+        if(disposed||exiting||shield.Active||starting||lid.Active||updateCancellation!=null||!Native.OnDefaultDesktop())return;
+        if(!Visible)Reveal();
+        var cancel=new CancellationTokenSource();updateCancellation=cancel;UpdateUi();
+        ShowStatus(T("Checking official GitHub releases…","आधिकारिक GitHub रिलीज़ जाँच रहे हैं…"));
         try{
-            if(!Native.OnDefaultDesktop())throw new InvalidOperationException("Ordinary desktop unavailable.");
-            foreground=Native.GetForegroundWindow();if(!Native.OrdinaryForeground(foreground))throw new InvalidOperationException("No eligible ordinary desktop window. Leave any security dialog first.");
-            int screenIndex=displays.SelectedIndex,minutes=durations[Math.Max(0,duration.SelectedIndex)],opacity=opacities[Math.Max(0,mode.SelectedIndex)];
-            var o=new SessionOptions(minutes,opacity,awake.Checked,true,screenIndex==0);
-            SavePreferences();
-            var chosen=screenIndex==0?screens:[screens[screenIndex-1]];
-            long generation=policy.Begin(o,Environment.TickCount64,keyReady);
-            if(o.KeepAwake){awakeLease=Native.AcquireAwake();if(!awakeLease)throw new InvalidOperationException("Windows rejected the keep-awake request.");}
-            // Timer is armed before creating any overlay. Process exit removes the overlay
-            // and thread-bound wake lease even if UI fails to respond.
-            var done=new ManualResetEventSlim(false);watchdogDone=done;
-            watchdog=new System.Threading.Timer(_=>{
-                try{BeginInvoke(()=>{if(policy.Active&&policy.Generation==generation)StopShield(EndReason.TimedOut);});}
-                catch{/* If UI dispatch fails, the independent timeout still exits this process. */}
-                if(!done.Wait(TimeSpan.FromSeconds(4)))Environment.Exit(0);
-            },null,TimeSpan.FromMinutes(minutes),Timeout.InfiniteTimeSpan);
-            foreach(var screen in chosen){var overlay=new Overlay(screen,opacity,()=>StopShield(EndReason.User));shields.Add(overlay);overlay.Show();}
-            if(Native.GetForegroundWindow()!=foreground||!Native.OrdinaryForeground(foreground))throw new InvalidOperationException("Shield could not preserve foreground focus.");
-            starting=false;poll.Start();UpdateUi();
-
-        }catch(Exception e){starting=false;StopShield(EndReason.Failure);ShowStatus("Could not start safely: "+e.Message);Reveal();}
+            var latest=await UpdateCheck.FetchAsync(cancel.Token);
+            if(disposed||exiting||cancel.IsCancellationRequested||shield.Active||starting||lid.Active||!Visible||!Native.OnDefaultDesktop())return;
+            if(latest is null){ShowStatus(T("No compatible Windows release found. Try again later.","Windows के लिए उपयुक्त रिलीज़ नहीं मिली। बाद में पुनः प्रयास करें।"));return;}
+            if(!UpdateCheck.IsNewer(latest)){ShowStatus(T("You are on the latest available version.","आपके पास नवीनतम उपलब्ध संस्करण है।"));return;}
+            string channel=latest.Prerelease?T(" (pre-release)"," (प्री-रिलीज़)"):"";
+            ShowStatus(T("Update available: ","अपडेट उपलब्ध: ")+latest.Version.Text+channel);
+            string prompt=T("Installed: ","इंस्टॉल किया गया: ")+UpdateCheck.InstalledVersion+T("\nAvailable: ","\nउपलब्ध: ")+latest.Version.Text+channel+T("\n\nOpen the official GitHub release page? Download and install manually after verifying its checksum.","\n\nआधिकारिक GitHub रिलीज़ पेज खोलें? चेकसम सत्यापित करके मैन्युअली डाउनलोड और इंस्टॉल करें।");
+            if(MessageBox.Show(this,prompt,T("Check for Updates","अपडेट जाँचें"),MessageBoxButtons.YesNo,MessageBoxIcon.Information)==DialogResult.Yes&&!disposed&&!exiting&&!shield.Active&&!starting&&!lid.Active&&Native.OnDefaultDesktop()){
+                try{Process.Start(new ProcessStartInfo(latest.ReleasePage.AbsoluteUri){UseShellExecute=true});}catch{ShowStatus(T("Could not open browser. Try the official GitHub release page manually.","ब्राउज़र नहीं खुला। आधिकारिक GitHub रिलीज़ पेज मैन्युअली खोलें।"));}
+            }
+        }catch(Exception){if(!disposed&&!exiting&&!cancel.IsCancellationRequested&&!shield.Active&&!starting&&!lid.Active&&Visible&&Native.OnDefaultDesktop())ShowStatus(T("Update check failed. Check your connection and try again.","अपडेट जाँच विफल रही। कनेक्शन जाँचकर पुनः प्रयास करें।"));}
+        finally{if(ReferenceEquals(updateCancellation,cancel))updateCancellation=null;cancel.Dispose();if(!disposed&&!exiting)UpdateUi();}
     }
-    void Poll(){
-        if(!policy.Active){poll.Stop();return;}
-        var reason=policy.Evaluate(Environment.TickCount64,Native.OnDefaultDesktop(),Native.GetForegroundWindow()==foreground&&Native.OrdinaryForeground(foreground));
-        if(reason!=EndReason.None){StopShield(reason);return;}
-        int sec=policy.SecondsLeft(Environment.TickCount64);
-        tray.Text=$"NightPocket active · {sec/60:00}:{sec%60:00} left";
+    void OpenLidSettings(){if(shield.Active||starting||lid.Active)StopCurrent(EndReason.User);try{Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"control.exe"),"/name Microsoft.PowerOptions /page pageGlobalSettings"){UseShellExecute=true});}catch{ShowStatus("Control Panel → Power Options → Choose what closing the lid does.");}}
+    async void BeginShield(){
+        if(exiting||starting||shield.Active||lid.Active||!keyReady)return;if(!TryDuration(out int minutes,out bool manual)){ShowStatus("Choose minutes from 1–1440 or Manual.");return;}
+        if(!Native.OnDefaultDesktop()||screens.Length==0){ShowStatus("Ordinary desktop and display required.");return;}if(lid.Mode==LidMode.Linked&&manual){ShowStatus("Linked Mode needs a timed session, not Manual.");return;}
+        if(manual&&MessageBox.Show(this,$"Manual Black Screen continues until you exit with {shortcut.Label}, double-click, hold or Quit. Continue?","NightPocket",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+        updateCancellation?.Cancel();starting=true;long request=++startRequest;UpdateUi();restoreDashboard=Visible;Hide();MaintainWatchdog();await Task.Delay(250);if(exiting||request!=startRequest||!starting)return;
+        try{
+            if(!Native.OnDefaultDesktop())throw new InvalidOperationException("Ordinary desktop unavailable.");foreground=Native.GetForegroundWindow();if(!Native.OrdinaryForeground(foreground))throw new InvalidOperationException("Leave the security dialog first.");
+            int index=displays.SelectedIndex;var chosen=index==0?screens:[screens[index-1]];originalDisplays=chosen.Select(s=>(s.DeviceName,s.Bounds)).ToArray();long now=Environment.TickCount64;
+            if(lid.Mode==LidMode.Linked){var err=lid.Begin(LidMode.Linked,minutes,Native.ReadLidPower(),now);if(err!=null){starting=false;lid.Stop();MaintainWatchdog();Reveal();ShowLidError(err);return;}}
+            var options=new SessionOptions(minutes,opacities[Math.Max(0,mode.SelectedIndex)],awake.Checked,true,index==0,manual);shield.Begin(options,now,keyReady);SavePreferences();
+            if(!ApplyWake())throw new InvalidOperationException("Windows rejected the keep-awake request.");
+            ShowOverlays(chosen);if(Native.GetForegroundWindow()!=foreground||!Native.OrdinaryForeground(foreground))throw new InvalidOperationException("Could not preserve foreground focus.");
+            starting=false;suspended=false;UpdateUi();MaintainWatchdog();
+        }catch(Exception e){starting=false;StopShield(EndReason.Failure);Reveal();ShowStatus("Could not start safely: "+e.Message);}
     }
-    void StopShield(EndReason reason){
-        if(disposed)return;
-        bool was=policy.Active||starting;starting=false;startRequest++;poll.Stop();
-        if(policy.Active)policy.End(policy.Generation,reason);
-        // Signal watchdog before closing forms; no stale timer may stop a new session.
-        var done=watchdogDone;watchdogDone=null;watchdog?.Dispose();watchdog=null;
-        try{foreach(var form in shields.ToArray()){try{form.Close();form.Dispose();}catch{Environment.Exit(0);}}
-        shields.Clear();
-        if(awakeLease){Native.ReleaseAwake();awakeLease=false;}}finally{done?.Set();}
-        tray.Text="NightPocket Windows Beta";UpdateUi();
-        if(was){
-            ShowStatus(reason==EndReason.User?"Shield stopped. Normal display restored.":"Shield stopped automatically: "+reason+".");
-            // Never steal focus during desktop/lock/focus-change emergency release.
-            if(reason==EndReason.User&&restoreDashboard)Reveal();
-        }
+    void ShowOverlays(Screen[] chosen){foreach(var screen in chosen){var overlay=new Overlay(screen,shield.Options.Opacity,()=>StopShield(EndReason.User));shields.Add(overlay);overlay.Show();}}
+    void ReleaseOverlays(){foreach(var form in shields.ToArray()){try{form.Close();form.Dispose();}catch{Environment.Exit(0);}}shields.Clear();}
+    void SuspendShield(){if(!shield.Active||suspended)return;ReleaseOverlays();suspended=true;restoreDeadline=0;}
+    void TryRestoreShield(){
+        if(!suspended||lidClosed||!shield.Active||!lid.Active||lid.Mode!=LidMode.Linked)return;
+        if(!Native.OnDefaultDesktop()||Native.GetForegroundWindow()!=foreground||!Native.OrdinaryForeground(foreground)){StopShield(EndReason.ForegroundChanged);return;}
+        var chosen=originalDisplays.Select(w=>Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==w.Name&&s.Bounds==w.Bounds)).ToArray();
+        if(chosen.Any(s=>s==null)){if(restoreDeadline==0)restoreDeadline=Environment.TickCount64+2000;else if(Environment.TickCount64>=restoreDeadline)StopShield(EndReason.DisplayChanged);return;}
+        try{ShowOverlays(chosen.Select(s=>s!).ToArray());suspended=false;restoreDeadline=0;}catch{StopShield(EndReason.Failure);}
     }
-    internal void EmergencyStop(string message){if(disposed)return;try{StopShield(EndReason.Failure);ShowStatus(message);}catch{Environment.Exit(0);}}
-    void OnUi(Action action){if(disposed||!IsHandleCreated)return;try{BeginInvoke(action);}catch{}}
-    void SessionSwitch(object sender,SessionSwitchEventArgs e)=>OnUi(()=>StopShield(EndReason.SessionLocked));
-    void SessionEnding(object sender,SessionEndingEventArgs e)=>OnUi(()=>StopShield(EndReason.Quit));
-    void PowerChanged(object sender,PowerModeChangedEventArgs e){if(e.Mode is PowerModes.Suspend or PowerModes.Resume)OnUi(()=>StopShield(EndReason.Sleep));}
-    void DisplayChanged(object? sender,EventArgs e)=>OnUi(()=>{StopShield(EndReason.DisplayChanged);RefreshDisplays();});
-    protected override void WndProc(ref Message m){
-        if(m.Msg==Native.WM_HOTKEY&&m.WParam==HotkeyId){if(policy.Active||starting)StopShield(EndReason.User);else BeginShield();return;}
-        if(m.Msg==Native.WM_QUERYENDSESSION||m.Msg==Native.WM_ENDSESSION)StopShield(EndReason.Quit);
-        base.WndProc(ref m);
+    void Poll(){long now=Environment.TickCount64;Interlocked.Exchange(ref uiBeat,now);if(lid.Active&&(now-lastLidCheck>=1000||lastLidCheck==0)){lastLidCheck=now;var reason=lid.Evaluate(now,Native.ReadLidPower(),Native.OnDefaultDesktop());if(reason!=EndReason.None){if(lid.Mode==LidMode.Linked)StopShield(reason);else StopLid(reason);return;}}
+        if(shield.Active){nint active=Native.GetForegroundWindow();bool unchanged=active==foreground&&Native.OrdinaryForeground(foreground);if(lid.Active&&lid.Mode==LidMode.Linked&&lidClosed&&active==0)unchanged=true;var reason=shield.Evaluate(now,Native.OnDefaultDesktop(),unchanged);if(reason!=EndReason.None){StopShield(reason);return;}TryRestoreShield();tray.Text=shield.Manual?"NightPocket · Manual shield":$"NightPocket · {shield.SecondsLeft(now)/60:00}:{shield.SecondsLeft(now)%60:00} left";}
+        else if(lid.Active)tray.Text=$"NightPocket · Single {lid.SecondsLeft(now)/60:00}:{lid.SecondsLeft(now)%60:00}";else tray.Text=standaloneAwake?"NightPocket · Keep PC Awake":"NightPocket Windows Beta";
     }
-    void CopyReport(){
-        try{Clipboard.SetText("NightPocket Windows beta 0.1.0-beta.1\r\nDisplays: "+screens.Length+
-            "\r\nOS: "+Environment.OSVersion.Version+"\r\nEmergency hotkey: "+(keyReady?"registered":"unavailable")+
-            "\r\nLast session ended: "+policy.LastEnd+
-            "\r\nPlayback, secure desktop, panel/backlight and power use: manually verify. No automatic data collection.");
-            ShowStatus("Copied local compatibility report. No device IDs or text history.");
-        }catch{ShowStatus("Clipboard unavailable. Try again.");}
-    }
-    protected override void Dispose(bool disposing){
-        if(disposing&&!disposed){
-            StopShield(EndReason.Quit);disposed=true;
-            SystemEvents.SessionSwitch-=SessionSwitch;SystemEvents.SessionEnding-=SessionEnding;SystemEvents.PowerModeChanged-=PowerChanged;SystemEvents.DisplaySettingsChanged-=DisplayChanged;
-            if(keyReady)Native.UnregisterHotKey(Handle,HotkeyId);poll.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
-        }
-        base.Dispose(disposing);
-    }
-    sealed class NightHero:Control {
-        internal bool Hindi;
-        protected override void OnPaint(PaintEventArgs e){
-            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;var r=ClientRectangle;
-            using var bg=new LinearGradientBrush(r,Color.FromArgb(37,55,87),Color.FromArgb(15,27,45),30f);g.FillRectangle(bg,r);
-            using var lake=new SolidBrush(Color.FromArgb(26,48,66));g.FillPolygon(lake,[new(0,90),new(170,68),new(275,94),new(422,58),new(564,89),new(564,125),new(0,125)]);
-            using var moon=new SolidBrush(Color.FromArgb(181,236,220));g.FillEllipse(moon,482,17,45,45);
-            using var shade=new SolidBrush(Color.FromArgb(30,47,75));g.FillEllipse(shade,496,10,43,43);
-            using var f1=new Font("Segoe UI Semibold",24);using var f2=new Font("Segoe UI",10);using var fg=new SolidBrush(Ink);using var muted=new SolidBrush(Muted);
-            g.DrawString("NightPocket",f1,fg,19,19);g.DrawString(Hindi?"WINDOWS BETA · वीडियो चलता रहे, स्क्रीन को आराम दें":"WINDOWS BETA  ·  KEEP PLAYING, REST YOUR SCREEN",f2,muted,22,70);
-        }
-    }
+    void MaintainWatchdog(){bool run=shield.Active||starting||lid.Active||standaloneAwake;if(!run){Interlocked.Increment(ref watchdogNonce);watchdog?.Dispose();watchdog=null;poll.Stop();return;}Interlocked.Exchange(ref uiBeat,Environment.TickCount64);poll.Start();if(watchdog!=null)return;long nonce=Interlocked.Increment(ref watchdogNonce);watchdog=new System.Threading.Timer(_=>{if(Interlocked.Read(ref watchdogNonce)==nonce&&Environment.TickCount64-Interlocked.Read(ref uiBeat)>7000)Environment.Exit(0);},null,TimeSpan.FromSeconds(2),TimeSpan.FromSeconds(2));}
+    void StopShield(EndReason reason){if(disposed)return;bool was=shield.Active||starting;starting=false;startRequest++;if(shield.Active)shield.End(shield.Generation,reason);if(lid.Mode==LidMode.Linked)lid.Stop();ReleaseOverlays();suspended=false;originalDisplays=[];if(!ApplyWake()){Native.ReleaseAwake();appliedWake=default;standaloneAwake=false;lid.Stop();}UpdateUi();MaintainWatchdog();if(was){ShowStatus(reason==EndReason.User?"Shield stopped. Normal display restored.":"Shield stopped: "+reason+".");if(reason==EndReason.User&&restoreDashboard)Reveal();} }
+    void StopLid(EndReason reason){if(lid.Mode==LidMode.Linked&&shield.Active){StopShield(reason);return;}lid.Stop();if(!ApplyWake()){Native.ReleaseAwake();appliedWake=default;standaloneAwake=false;}ShowStatus("Closed-Lid Awake off · "+reason);UpdateUi();MaintainWatchdog();}
+    void StopCurrent(EndReason reason){if(shield.Active||starting)StopShield(reason);else if(lid.Checked)StopLid(reason);else if(standaloneAwake)ToggleStandalone();}
+    void StopAll(EndReason reason){updateCancellation?.Cancel();standaloneAwake=false;lid.Stop();StopShield(reason);Native.ReleaseAwake();appliedWake=default;UpdateUi();MaintainWatchdog();}
+    internal void EmergencyStop(string message){if(disposed)return;try{StopAll(EndReason.Failure);ShowStatus(message);}catch{Environment.Exit(0);}}
+    void OnUi(Action action){if(disposed||!IsHandleCreated)return;try{BeginInvoke(action);}catch{}}void SessionSwitch(object sender,SessionSwitchEventArgs e)=>OnUi(()=>StopAll(EndReason.SessionLocked));void SessionEnding(object sender,SessionEndingEventArgs e)=>OnUi(()=>StopAll(EndReason.Quit));
+    void PowerChanged(object sender,PowerModeChangedEventArgs e){if(e.Mode is PowerModes.Suspend or PowerModes.Resume)OnUi(()=>StopAll(EndReason.Sleep));else OnUi(()=>{lastLidCheck=0;Poll();});}
+    void DisplayChanged(object? sender,EventArgs e)=>OnUi(()=>{if(shield.Active&&lid.Active&&lid.Mode==LidMode.Linked&&(lidClosed||suspended)){SuspendShield();TryRestoreShield();}else if(shield.Active||starting)StopShield(EndReason.DisplayChanged);if(!shield.Active)RefreshDisplays();});
+    protected override void WndProc(ref Message m){if(m.Msg==Native.WM_HOTKEY&&m.WParam==activeHotkey){if(shield.Active||starting||lid.Active)StopCurrent(EndReason.User);else BeginShield();return;}if(m.Msg==Native.WM_POWERBROADCAST&&m.WParam==Native.PBT_POWERSETTINGCHANGE&&Native.TryLidEvent(m.LParam,out bool closed)){lidClosed=closed;if(!closed&&suspended){restoreDeadline=Environment.TickCount64+2000;TryRestoreShield();}}if(m.Msg==Native.WM_QUERYENDSESSION||m.Msg==Native.WM_ENDSESSION)StopAll(EndReason.Quit);base.WndProc(ref m);}
+    void CopyReport(){try{Clipboard.SetText("NightPocket Windows beta 0.2.16-beta.1\r\nDisplays: "+screens.Length+"\r\nOS: "+Environment.OSVersion.Version+"\r\nEmergency shortcut: "+(keyReady?"registered":"unavailable")+"\r\nLast shield end: "+shield.LastEnd+"\r\nWindows-owned lid power policy is never modified. Physical media, display, lid and recovery testing required.");ShowStatus("Compatibility report copied.");}catch{ShowStatus("Clipboard unavailable.");}}
+    protected override void Dispose(bool disposing){if(disposing&&!disposed){updateCancellation?.Cancel();StopAll(EndReason.Quit);disposed=true;SystemEvents.SessionSwitch-=SessionSwitch;SystemEvents.SessionEnding-=SessionEnding;SystemEvents.PowerModeChanged-=PowerChanged;SystemEvents.DisplaySettingsChanged-=DisplayChanged;if(keyReady)Native.UnregisterHotKey(Handle,activeHotkey);if(lidNotification!=0)Native.UnregisterPowerSettingNotification(lidNotification);poll.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();}base.Dispose(disposing);}
+    sealed class NightHero:Control {internal bool Hindi;protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;var r=ClientRectangle;using var bg=new LinearGradientBrush(r,Color.FromArgb(37,55,87),Color.FromArgb(15,27,45),30f);g.FillRectangle(bg,r);using var lake=new SolidBrush(Color.FromArgb(26,48,66));g.FillPolygon(lake,[new(0,90),new(170,68),new(275,94),new(462,58),new(584,89),new(584,125),new(0,125)]);using var moon=new SolidBrush(Color.FromArgb(181,236,220));g.FillEllipse(moon,502,17,45,45);using var shade=new SolidBrush(Color.FromArgb(30,47,75));g.FillEllipse(shade,516,10,43,43);using var f1=new Font("Segoe UI Semibold",24);using var f2=new Font("Segoe UI",10);using var fg=new SolidBrush(Ink);using var muted=new SolidBrush(Muted);g.DrawString("NightPocket",f1,fg,19,19);g.DrawString(Hindi?"WINDOWS BETA · वीडियो चलता रहे, स्क्रीन को आराम दें":"WINDOWS BETA  ·  KEEP PLAYING, REST YOUR SCREEN",f2,muted,22,70);}}
+    sealed class ModeDialog:Form {internal ModeDialog(){Text="Closed-Lid Awake";FormBorderStyle=FormBorderStyle.FixedDialog;StartPosition=FormStartPosition.CenterParent;ShowInTaskbar=false;MinimizeBox=MaximizeBox=false;ClientSize=new Size(335,176);BackColor=Background;ForeColor=Ink;Font=new Font("Segoe UI",10);var label=Label("Linked: With Black Screen\r\nSingle: Without Black Screen",11,Ink);Put(this,label,15,12,305,48);var linked=new Button{DialogResult=DialogResult.Yes};StyleButton(linked,"Linked Mode",Accent,Background);Put(this,linked,15,65,305,32);var single=new Button{DialogResult=DialogResult.No};StyleButton(single,"Single Mode",Card,Ink);Put(this,single,15,103,305,32);var cancel=new Button{DialogResult=DialogResult.Cancel};StyleButton(cancel,"Cancel",Card,Ink);Put(this,cancel,15,141,305,29);AcceptButton=linked;CancelButton=cancel;}}
+    sealed class ShortcutDialog:Form {internal ShortcutChoice Choice{get;private set;}readonly Label label=Label("Press the desired shortcut",11,Ink);readonly Button save=new();internal ShortcutDialog(ShortcutChoice current){Choice=current;Text="Record emergency shortcut";FormBorderStyle=FormBorderStyle.FixedDialog;StartPosition=FormStartPosition.CenterParent;ShowInTaskbar=false;MinimizeBox=MaximizeBox=false;KeyPreview=true;ClientSize=new Size(380,152);BackColor=Background;ForeColor=Ink;label.Text=current.Label+"\r\nPress Ctrl plus Alt or Shift and a letter/number/F-key.";Put(this,label,14,12,350,74);StyleButton(save,"Save",Accent,Background);save.DialogResult=DialogResult.OK;save.Enabled=false;Put(this,save,14,101,170,36);var cancel=new Button{DialogResult=DialogResult.Cancel};StyleButton(cancel,"Cancel",Card,Ink);Put(this,cancel,194,101,170,36);CancelButton=cancel;KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape)return;uint mods=(e.Alt?1u:0)|(e.Control?2u:0)|(e.Shift?4u:0);var candidate=new ShortcutChoice(mods,(uint)e.KeyCode);e.SuppressKeyPress=true;if(candidate.Valid){Choice=candidate;label.Text="New shortcut: "+candidate.Label;save.Enabled=true;}else{label.Text="Use Ctrl plus Alt or Shift with a supported key.";save.Enabled=false;}};}}
 }

@@ -1,36 +1,37 @@
-# NightPocket for macOS
+# NightPocket macOS 0.2.16 Beta
 
-[Home](../README.md) · [हिन्दी](../docs/guide-hi.md) · [Privacy](../docs/privacy.md) · [Report a problem](../CONTRIBUTING.md)
+NightPocket is a native macOS menu-bar visual shield for Apple Silicon (macOS 13+). Black or Dim covers selected displays without claiming physical hardware-off. Media playback is not guaranteed for every application. The dashboard opens in the Dock and can remain menu-bar-only in the background.
 
-**0.1.0 beta** · Apple Silicon · macOS 13 or later · SwiftUI, AppKit and IOKit
+## What's new
 
-<img src="../docs/assets/mac-dashboard.png" width="340" alt="NightPocket for macOS dashboard with display selection, Black or Dim, a one-minute timer and an emergency exit reminder">
+- Explicit **Check for Updates** in the desktop dashboard and menu. This makes one unauthenticated, bounded HTTPS request to the official public NightPocket GitHub release listing. It checks the Mac DMG asset version (including prereleases) and shows an update notice only when newer. It rejects drafts, other-platform assets and untrusted release/download URLs. The user can open the official GitHub release page to manually download and review the beta. No background polling, telemetry, silent download, installation, or privileged helper update is performed.
+- The existing 0.2.15 Linked and Single Closed-Lid Awake modes, custom timer, emergency shortcut and transient Dock behavior are preserved.
+- Ordinary Black Screen and Keep Mac Awake are local features. Network access is used only for the explicit update check and opening an external page.
 
-## Try it for one minute
+## Safety and use
 
-1. Launch NightPocket. Select **Dim**, one display and **1 min**. Choose the amount of shading with **Visual dim**. Leave automatic sleep prevention off for the first test.
-2. Start the task you want to leave running. Click the moon in the menu bar and choose **Start configured shield**, or click **Start shield** in the app. Review the first-run prompt.
-3. Press **Control + Option + Command + N** to exit. You can also double-click an empty part of the shield, click **Exit NightPocket**, or use **Stop shield** in the menu bar.
-4. Check your original task. If you are happy with the result, try **Black**, more displays, or a longer timer. The longest session is two hours. Closing the dashboard keeps the menu-bar app running. Use **Quit NightPocket** to quit.
+Test with a one-minute timer, with someone present at the Mac. Press Control + Option + Command + N (or the selected emergency shortcut), double-click the overlay or reveal the corner Exit control to restore the display. This is not a security lock or privacy guard. System UI, lock, sleep and independent recovery controls remain available.
 
-## What stays visible
+Closed-Lid Awake is an optional experimental capability that requires a cryptographically signed helper and explicit macOS approval. Linked Mode follows the Black Screen timer, Single Mode does not show Black Screen. The helper has fixed-scope authenticated IPC, a root-owned recovery journal, timer and heartbeat recovery, thermal gating, battery limits, and no arbitrary command or remote control. Battery sessions are capped at 30 minutes (start at 60%+, restore below 40%); AC sessions are capped at 120 minutes. Unsupported or conflicting power settings prevent activation. The real helper is development signed, non-notarized, and hardware-specific compatibility is not established. Do not use this beta as a substitute for Apple's supported clamshell behavior or a device lock. Never disable macOS security protections.
 
-NightPocket draws a non-activating panel over each selected display’s working area. macOS keeps the menu bar, Dock area, system prompts and notifications available. An exit button stays on the shield. Other apps decide whether to continue playback when covered.
+## Build from public source
 
-**Prevent automatic display sleep during session** requests a temporary system power assertion. It ends with the session and can increase battery use. Neither shading mode changes monitor brightness. Sleep, a display change or switching Spaces ends the session. Session and lock changes also request cleanup.
+Apple Silicon Apple Command Line Tools / Xcode SDK required. No third-party dependencies. Use a fresh output directory:
 
-If the emergency shortcut is already in use, starting is disabled. Resolve the conflict and choose **Retry shortcut**. The shortcut only stops a session.
+`./build.sh build-local`
 
-## Build and test
+The default ad-hoc build omits the privileged helper entirely and Closed-Lid Awake remains disabled. Ordinary shield, Keep Mac Awake and update check are available.
 
-Use Apple Command Line Tools with the macOS SDK on an Apple Silicon Mac. From `macos/` run the following in a normal logged-in desktop session.
+An authorized developer with their own appropriate Apple signing identity and matching team ID may build the helper-enabled experimental variant:
 
-```sh
-./build.sh build-local
-build-local/NightPocket.app/Contents/MacOS/NightPocket --self-test
-open build-local/NightPocket.app
-```
+`NIGHTPOCKET_SIGNING_IDENTITY="<your authorized signing identity>" NIGHTPOCKET_SIGNING_TEAM_ID="<your matching 10-character team ID>" ./build.sh build-signed`
 
-Choose a fresh output directory for each build. The checked-in app icon is ready to use. The build script signs locally and verifies the bundle. Local builds have no Developer ID notarization. Keep macOS security protections enabled.
+This compiles the fixed team pin into a generated file in the fresh build directory and signs/validates both app and helper. No credentials, private keys, signing certificates or personal signing team IDs are supplied in the source package. The pre-built development-signed DMG is **not notarized**; it may encounter Gatekeeper warnings or need macOS background-item approval. Do not disable security controls. Third-party users may need an independently authorized, appropriately signed build for helper use.
 
-The self-test runs session checks and constructs AppKit panels offscreen. For a manual report, open **Test report**, enter your observations and choose **Copy report**. Review the text before [sharing it](../CONTRIBUTING.md).
+## Verify
+
+`build-local/NightPocket.app/Contents/MacOS/NightPocket --self-test`
+
+`swiftc -swift-version 5 -O ClosedLidLease.swift ClosedLidLeaseTests.swift -o /tmp/NightPocket-LeaseTests && /tmp/NightPocket-LeaseTests`
+
+Self-tests cover synthetic update JSON and version validation, offscreen panel creation, prior timer/shortcut/display/rollback tests and immediate assertion release. Lease tests use a memory backend. Physical Mac closed-lid recovery, battery, Gatekeeper and multi-monitor behavior must be confirmed separately; no live lid override is started by these tests.

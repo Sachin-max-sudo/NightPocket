@@ -21,11 +21,17 @@ NightPocket चालू ऐप के ऊपर एक काली परत �
 
 ## Mac
 
-**Dim** और **1 min** चुनें। मेन्यू बार में चाँद के आइकन से **Start configured shield** दबाएँ। वापस आने के लिए **Control + Option + Command + N** दबाएँ, डबल-क्लिक करें या **Exit NightPocket** चुनें। मेन्यू बार, Dock की जगह और बाहर निकलने का बटन उपलब्ध रहते हैं।
+**Dim** और **1 min** चुनें। मेन्यू बार में चाँद के आइकन से **Start configured shield** दबाएँ। वापस आने के लिए **Control + Option + Command + N** दबाएँ, डबल-क्लिक करें या **Exit NightPocket** चुनें। मुख्य विंडो बंद करने पर ऐप menu bar में रहता है, फिर खोलने पर Dock में दिखता है। स्क्रीन के लिए Black/Dim, अलग Keep Mac Awake, और प्रयोगात्मक Closed-Lid Awake के Linked/Single Mode उपलब्ध हैं। पहले एक मिनट का test करें।
 
 ## Windows
 
 एक मॉनिटर और **1 min** चुनें। अपना ऐप खोलकर **Ctrl + Alt + Shift + N** दबाएँ। वापस आने के लिए वही शॉर्टकट दोबारा दबाएँ या माउस का बायाँ बटन 2 सेकंड बिना हिलाए दबाकर रखें। कीबोर्ड की इनपुट पीछे वाले ऐप तक जा सकती है।
+
+## Update कैसे चेक करें
+
+तीनों apps में **Check for Updates** दबाएँ। यह सिर्फ official NightPocket GitHub release list चेक करता है। उपलब्ध नया version दिखने पर आप खुद official release खोलकर download कर सकते हैं; app अपने-आप install नहीं करता।
+
+Windows में Closed-Lid Awake के लिए Power Options में lid-close action पहले **Do nothing** होना चाहिए। NightPocket स्वयं स्थायी Windows power setting नहीं बदलता; test के बाद पुरानी setting स्वयं वापस रखें।
 
 ## सुझाव और शिकायत
 

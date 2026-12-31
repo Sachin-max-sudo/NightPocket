@@ -1,35 +1,27 @@
-# NightPocket for Windows
+# NightPocket Windows 0.2.16-beta.1
+Private portable beta for Windows 10/11 x64, self-contained .NET 10. No installer, admin helper, driver, startup service, or telemetry. Normal operation is offline; the optional manual update check uses GitHub. The Android and Mac builds and previous Windows release remain unchanged.
 
-[Home](../README.md) · [हिन्दी](../docs/guide-hi.md) · [Privacy](../docs/privacy.md) · [Report a problem](../CONTRIBUTING.md)
+## Changes
+- Larger Hindi/English dashboard and tray controls; close the main window to leave only the tray icon, open it explicitly to show it in the taskbar.
+- Closed-Lid Awake popup: Linked: With Black Screen / Single: Without Black Screen. Linked immediately checks the control, then starts with Black Screen; both stop together. Single directly starts the selected timer, without a visual overlay. Explicit stop, timer, emergency shortcut, lock, suspend and fail-closed policy checks release NightPocket's wake requests. Keep PC Awake is independent and permits display sleep; Black Screen display-awake and the lid session require both system and display idle-awake requests.
+- Choose a preset or type custom minutes (1–1440) in the Duration box. Manual (until exit) is available for ordinary Black Screen only. Closed-lid mode is bounded: 1–120 min on AC, 1–30 min on battery; start battery mode at 60% or above, stop if below 40%, if power source/plan/lid setting becomes unknown or unsuitable, or if unplugged with more than 30 min remaining. No universal thermal telemetry is assumed; keep laptop ventilated and supervise initial tests.
+- Custom emergency shortcut (Ctrl plus Alt or Shift, with letters, numbers or F1–F11), conflict rollback, double-click, 2-second stationary hold, bottom-right Exit button. Watchdog exits this app if UI heartbeat stops. Normal Windows lock/security/foreground guards stay in place.
+- Black Screen timer is retained during a known linked lid-only display transition. It may recreate the same selected display overlay on reopening, only on the ordinary desktop with original foreground and display geometry. Unexpected topology/foreground/secure desktop/actual sleep stops rather than covering the wrong screen. No true panel power control, no suppression of Windows lock or secure UI.
 
-**0.1.0-beta.1** · Windows 10 or 11 · x64 · C# and WinForms
+## Check for Updates
+Use **Check for Updates** in the dashboard or tray menu while NightPocket is idle. A user-initiated request checks only the official repository's public GitHub releases API (last 10 releases, including beta releases). It matches Windows x64 EXE assets, skips drafts, compares numeric semantic versions and beta suffixes, and rejects other repositories and non-HTTPS or malformed release links. Network errors, oversized responses or timeouts are reported; try again manually. It never polls in the background, downloads silently, installs updates, or sends identifying telemetry. If a newer compatible release is found, explicitly confirm to open its official GitHub release page. Download manually, verify the published checksum, and keep Windows security checks enabled. This portable Windows beta is unsigned. Close NightPocket before replacing its executable; the existing preferences file is preserved.
 
-## Try it for one minute
+## Important Windows-specific prerequisite (not the Mac helper)
+Microsoft's SetThreadExecutionState prevents idle sleep, not a physical user lid-close action. NightPocket therefore reads the active Windows power plan's documented lid-close action, and only starts a lid session if it is already **Do nothing** for the current power source. It does not change that setting automatically; this avoids an unverified persistent power-plan write and a crash leaving a laptop awake. If unavailable, use the Windows lid settings button: Control Panel → Power Options → Choose what closing the lid does. Select Do nothing only for the power source you intend to test. Windows owns the setting after the session; manually restore your previous Sleep/Hibernate action when finished. A machine whose hardware/OEM policy forces sleep cannot be made to stay awake by this beta. A physical panel can power off on lid close even when system/display idle assertions are active. The Mac privileged timed helper is not ported as a fake Windows equivalent.
 
-1. Open NightPocket. Choose one monitor, **35% shade** and a **1 min** timer. Confirm that the shortcut is ready.
-2. Bring your player or other app to the front. Press **Ctrl + Alt + Shift + N** to start without returning to the dashboard. You can also use **Start shield** in the dashboard or system tray.
-3. Press the same shortcut again or hold the left mouse button still on the shield for **two seconds**. If the tray is accessible, **Stop shield** also works.
-4. Confirm that normal display behaviour returned and check playback. Then try **Pure black**, **60% shade**, **85% shade** or multiple monitors. Sessions can run for up to two hours.
+## First physical Windows test
+1. Verify the checksum; run the unsigned EXE on a noncritical Windows computer. Do not disable SmartScreen or security policy systemwide. Select 1 minute, Black Screen, and optionally Keep PC Awake.
+2. For Closed-Lid, configure the Windows lid action as above if needed. Under Closed-Lid Awake choose Linked Mode, check that the box checks immediately, then Start shield. With audio playing, close lid for 5 seconds and open. Verify playback, same black visual overlay, hotkey exit, and no accidental system lock bypass. Test AC first and then battery if conditions permit.
+3. Choose Single Mode with a one-minute timer; verify no black screen, playback continues, and NightPocket's wake requests end on timeout. Verify early stop and emergency shortcut, low battery/AC transitions, and real sleep/lock. Restore your original Windows lid-close action when done.
+4. Test different monitors, DPI/resolution, virtual desktops and ordinary/secure foreground changes. Expected: safe stop for unexpected display or foreground changes, including if a different app would be covered. Confirm no windows or power requests remain after Quit/Task Manager process termination.
 
-## How it works
+## Build and validation
+Build with .NET 10 SDK and Windows targeting/runtime packs: `dotnet publish src/NightPocket.Windows.csproj -c Release -r win-x64 --self-contained true`; policy tests: `dotnet run --project tests/NightPocket.Tests.csproj -c Release`.
+Cross-build succeeded on Apple Silicon macOS with .NET SDK 10.0.405; self-contained Windows GUI PE32+ x64. 64 pure C# assertions passed (see TESTS.txt); no Windows PC attached, so actual Windows UI, driver, Bluetooth/audio/live-call session, lid sensor, playback, display and power behavior are unverified. Unsigned private beta; public release not modified. No installer or privileged service is required. Runtime notices included with source.
 
-The windows cover the selected displays without requesting focus. They receive clicks over the covered areas. **Keyboard input can still reach the app underneath.** Lock Windows before leaving your computer unattended.
-
-- If the emergency shortcut is unavailable, the app refuses to start a shield. Resolve the shortcut conflict and relaunch.
-- Foreground changes, a session lock, sleep, display changes and an inaccessible desktop can end coverage early. Switching apps with Alt + Tab can therefore remove the shield.
-- The optional keep-awake request lasts for the session. The app leaves your brightness controls and power plan unchanged.
-- **Notification settings** opens Windows Settings. Windows controls banner visibility, alert sounds and Focus settings.
-- **Copy compatibility report** copies a brief local summary for review. [Share a device test](../CONTRIBUTING.md) only after checking the text.
-
-## Build and test
-
-Use the .NET 10 SDK with the Windows desktop targeting and x64 runtime packs. From `windows/` run the following.
-
-```powershell
-dotnet run --project tests/NightPocket.Tests.csproj -c Release
-dotnet publish src/NightPocket.Windows.csproj -c Release -r win-x64 --self-contained true -o publish
-```
-
-The portable output is `publish/NightPocket-Windows.exe`. It is unsigned. Keep Windows security protections enabled. The self-contained build includes the .NET runtime. Keep the [runtime notices](src/Notices/) with any permitted distribution and match them to the runtime version used.
-
-The test project checks session state and pointer holds. A successful cross-build does not verify input, notifications or playback on a Windows PC. See the [manual checks](../docs/testing.md).
+Microsoft reference: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate ; https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/power-button-and-lid-settings-lid-switch-close-action ; https://learn.microsoft.com/en-us/windows/win32/power/power-setting-guids .

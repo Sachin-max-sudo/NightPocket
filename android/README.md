@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [हिन्दी](../docs/guide-hi.md) · [Privacy](../docs/privacy.md) · [Report a problem](../CONTRIBUTING.md)
 
-**0.7.0-beta** · Android 11 or later · Java · English and हिन्दी
+**0.7.1-beta** · Android 11 or later · Java · English and हिन्दी
 
 Use the Quick Settings tile to cover the current app without opening the dashboard first. Setup takes one practice session. No root access, developer options, wireless debugging or companion app is required.
 
@@ -37,6 +37,10 @@ Use the Quick Settings tile to cover the current app without opening the dashboa
 
 Open **Device test** after a session. Mark only the behaviours you observed, leave other checks untested and tap **Copy test report**. Review the text before [sharing a device test](../CONTRIBUTING.md). The **True display off** entry explains research status. It does not start a hardware power-off mode.
 
+## Check for Updates
+
+Tap **Check for Updates** on the dashboard. A single unauthenticated HTTPS request reads this project’s public GitHub releases and compares Android APK versions. If newer, you may open the official release page. No background polling, telemetry, silent download or automatic installation. Internet permission is used only for this requested check. VersionCode 8 and the same beta signer allow an in-place update over 0.7.0-beta with the matching certificate; actual installation remains to be tested.
+
 ## Build and test
 
 Open this folder in Android Studio with JDK 17, Android SDK 36, Android Gradle Plugin 8.11.1 and Gradle 8.13. The repository contains no Gradle wrapper or signing credentials. With Gradle installed and your SDK configured, run these commands from `android/`.
@@ -48,4 +52,4 @@ gradle :app:assembleDebug
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Android requires matching signatures for an in-place update. A locally built debug APK can have a different signer from an earlier test build.
 
-The four Java suites exercise touch timing, pinning, notification rule state and panel dismissal. They run with JDK 17 alone. Repeat the [device checks](../docs/testing.md) on your target phone before relying on the app.
+The four existing Java suites and manual updater parser suite exercise touch timing, pinning, notification rule state and panel dismissal. They run with JDK 17 alone. Repeat the [device checks](../docs/testing.md) on your target phone before relying on the app.

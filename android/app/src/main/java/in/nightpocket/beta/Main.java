@@ -18,14 +18,16 @@ public class Main extends Activity {
     String t(String hi,String en){return hindi(this)?hi:en;}
     int d(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
     static final int LINE=0xff233141;
-    Button start,tile,quiet;
+    Button start,tile,quiet,updates;
+    private Thread updateCheck;
+    private int updateGeneration;
     TextView quietHint,exit,modeLabel,assistLabel;
     AlertDialog options;
     boolean asked,waitingAccess;
     final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,k)->refresh();
     @Override protected void onStart(){super.onStart();prefs(this).registerOnSharedPreferenceChangeListener(changes);}
-    @Override protected void onStop(){prefs(this).unregisterOnSharedPreferenceChangeListener(changes);super.onStop();}
-    @Override protected void onDestroy(){if(options!=null)options.dismiss();super.onDestroy();}
+    @Override protected void onStop(){cancelUpdateCheck();prefs(this).unregisterOnSharedPreferenceChangeListener(changes);super.onStop();}
+    @Override protected void onDestroy(){cancelUpdateCheck();if(options!=null)options.dismiss();super.onDestroy();}
     static boolean supported(Context c){return c.getSystemService(PowerManager.class).isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK);}
     static boolean secure(Context c){return c.getSystemService(KeyguardManager.class).isDeviceSecure();}
     GradientDrawable bg(int color,int radius){
@@ -153,10 +155,58 @@ public class Main extends Activity {
             Build.VERSION.SDK_INT>=35?t("प्रयोगाधीन · फ़ोन पर टेस्ट बाकी","Experimental · hardware test pending"):
                 t("इस Android पर सत्यापित नहीं","Not verified on this Android"),v->DeviceCheck.advancedInfo(this),null);
         put(page,testing,12);
+        LinearLayout updateCard=group();
+        updates=button(t("अपडेट जाँचें","Check for Updates"),false,v->checkUpdates());
+        buttonIcon(updates,R.drawable.ic_arrow,MINT);put(updateCard,updates,0);
+        TextView updateHint=label(t("सिर्फ़ आपके दबाने पर GitHub से नए वर्ज़न की जानकारी। डाउनलोड और इंस्टॉल आपके नियंत्रण में हैं।",
+            "Only checks GitHub when you tap. You choose whether to download and install."),13,MUTED,false);
+        updateHint.setPadding(d(16),0,d(16),d(13));put(updateCard,updateHint,0);put(page,updateCard,12);
+
         TextView hint=label(t("दूसरे ऐप के ऊपर इस्तेमाल के लिए Quick Settings में NightPocket दबाएँ।","Tap NightPocket in Quick Settings to use it over another app."),13,MUTED,false);
         hint.setPadding(d(5),0,d(5),0);put(page,hint,16);
         refresh();
         if((b!=null&&b.getBoolean("options"))||NotificationManager.ACTION_AUTOMATIC_ZEN_RULE.equals(getIntent().getAction()))page.post(this::openOptions);
+    }
+    private void cancelUpdateCheck(){
+        updateGeneration++;
+        if(updateCheck!=null){updateCheck.interrupt();updateCheck=null;}
+        if(updates!=null){updates.setEnabled(true);updates.setText(t("अपडेट जाँचें","Check for Updates"));}
+    }
+    private void checkUpdates(){
+        if(updateCheck!=null||isFinishing()||isDestroyed())return;
+        String installed;
+        try{installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(PackageManager.NameNotFoundException e){toast(t("ऐप वर्ज़न नहीं मिला।","App version unavailable."));return;}
+        final String local=installed;
+        final int generation=++updateGeneration;
+        updates.setEnabled(false);updates.setText(t("जाँच रहे हैं…","Checking…"));
+        updateCheck=new Thread(()->{
+            UpdateRelease.Result result=null;boolean failed=false;
+            try{result=UpdateRelease.check(local);}catch(Exception e){failed=true;}
+            final UpdateRelease.Result found=result;final boolean error=failed;
+            runOnUiThread(()->{
+                if(generation!=updateGeneration||isFinishing()||isDestroyed())return;
+                updateCheck=null;updates.setEnabled(true);updates.setText(t("अपडेट जाँचें","Check for Updates"));
+                AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(t("अपडेट जाँचें","Check for Updates"));
+                if(error){
+                    dialog.setMessage(t("GitHub से जानकारी नहीं मिली। इंटरनेट जाँचकर फिर प्रयास करें।",
+                        "Could not check GitHub. Check your connection and try again.")).setPositiveButton(android.R.string.ok,null).show();
+                    return;
+                }
+                if(found==null){
+                    dialog.setMessage(t("इंस्टॉल वर्ज़न: ","Installed version: ")+local+"\n"+t("कोई नया संगत Android अपडेट नहीं मिला।","No newer compatible Android update found."))
+                        .setPositiveButton(android.R.string.ok,null).show();return;
+                }
+                dialog.setMessage(t("इंस्टॉल वर्ज़न: ","Installed version: ")+local+"\n"+
+                    t("नया वर्ज़न: ","New version: ")+found.version+(found.prerelease?" (Beta)":"")+"\n\n"+
+                    t("GitHub की आधिकारिक रिलीज़ खोलें। APK खुद डाउनलोड करें और Android की इंस्टॉल पुष्टि देखें।","Open the official GitHub release. Download the APK yourself and review Android’s installation confirmation."))
+                    .setPositiveButton(t("GitHub रिलीज़ खोलें","Open GitHub release"),(a,b)->{
+                        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(found.releaseUrl)).addCategory(Intent.CATEGORY_BROWSABLE));}
+                        catch(RuntimeException e){toast(t("ब्राउज़र उपलब्ध नहीं है।","No browser available."));}
+                    }).setNegativeButton(android.R.string.cancel,null).show();
+            });
+        },"NightPocket-update-check");
+        updateCheck.start();
     }
     private void lightInfo(){
         new AlertDialog.Builder(this).setTitle(t("न्यूनतम ब्राइटनेस","Minimum brightness"))

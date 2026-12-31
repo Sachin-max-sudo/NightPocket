@@ -13,22 +13,26 @@
 
 **NightPocket** puts a dark cover over your screen while you listen to a lecture, run a task or work on another display. The cover catches stray taps or clicks. You can remove it without closing the app underneath.
 
-**Beta** · Runs offline · English and हिन्दी · No account required
+**Beta** · Core features work offline · English and हिन्दी · No account required
 
 ## Quick start
 
-Look for the **APK** for Android, **DMG** for Apple Silicon or **EXE** for Windows x64 under [Releases](https://github.com/Sachin-max-sudo/NightPocket/releases). The Android beta uses a test signature, the Mac build lacks Apple notarization and the Windows build is unsigned. Keep your OS protections enabled.
+Look for the **APK** for Android, **DMG** for Apple Silicon or **EXE** for Windows x64 under [Releases](https://github.com/Sachin-max-sudo/NightPocket/releases). The Android beta uses its existing beta signature, the Mac build is development-signed and not Apple-notarized, and the Windows build is unsigned. Keep your OS protections enabled. Closed-Lid Awake is experimental: test for one minute while supervised and ventilated. Windows requires its native lid-close action to be Do nothing for the current power source; NightPocket never modifies that system setting automatically.
 
 Choose a guide below for setup and build instructions. Test the exit first. On desktop, start with **one minute**.
 
 | Platform | Start a session | Get your screen back |
 | --- | --- | --- |
-| [**Android 11+**](android/README.md) · 0.7.0-beta | Try **Start black screen**, then add the **NightPocket** Quick Settings tile. | In an overlay mode, hold two fingers still for **2 seconds**. In Swipe Guard, use Android’s unpin action. |
-| [**macOS 13+**](macos/README.md) · Apple Silicon · 0.1.0 beta | Choose **Dim** or **Black**. Start from the dashboard or moon icon in the menu bar. | Press **Control + Option + Command + N**, double-click the cover or click **Exit NightPocket**. |
-| [**Windows 10/11**](windows/README.md) · x64 · 0.1.0-beta.1 | Select a monitor and press **Ctrl + Alt + Shift + N** while your app is in front. | Press the shortcut again or hold the left mouse button still for **2 seconds**. |
+| [**Android 11+**](android/README.md) · 0.7.1-beta | Try **Start black screen**, then add the **NightPocket** Quick Settings tile. | In an overlay mode, hold two fingers still for **2 seconds**. In Swipe Guard, use Android’s unpin action. |
+| [**macOS 13+**](macos/README.md) · Apple Silicon · 0.2.16 beta | Choose **Dim** or **Black**. Start from the dashboard or moon icon in the menu bar. | Press **Control + Option + Command + N**, double-click the cover or click **Exit NightPocket**. |
+| [**Windows 10/11**](windows/README.md) · x64 · 0.2.16-beta.1 | Select a monitor and press **Ctrl + Alt + Shift + N** while your app is in front. | Press the shortcut again or hold the left mouse button still for **2 seconds**. |
 
 > [!IMPORTANT]
 > Use your device’s lock to protect private information. System controls and notifications can appear over the cover. On desktop, keyboard input may still reach the app underneath.
+
+## Updates
+
+All three apps include **Check for Updates**. The check runs only when you choose it, reads this repository’s public GitHub releases, and shows matching platform versions. You choose whether to open the official release page. Nothing downloads or installs silently. Beta updates remain opt-in. The Android package continues to use the same application ID and signer; preserve your existing installation.
 
 ## What you can do
 
@@ -41,7 +45,7 @@ Choose a guide below for setup and build instructions. Test the exit first. On d
 
 **Android** places a black window over the current app and requests minimum brightness for that window. Removing it releases the brightness request. The system slider and adaptive brightness preference stay untouched. The Quick Settings tile works without root, Shizuku or USB debugging.
 
-**Mac and Windows** draw dark windows over selected displays without requesting focus. The timer closes them and releases any temporary keep-awake request. Mac leaves the menu bar, Dock area and an exit control available. Windows can end the session when the foreground window changes.
+**Mac and Windows** draw dark windows over selected displays without requesting focus. The timer closes them and releases any temporary keep-awake request. Mac and Windows provide custom timers, emergency shortcuts, independent awake and Linked/Single Closed-Lid modes. System lock and actual sleep still end sessions; Windows also fails closed when the foreground changes. The visual shield is not a security feature.
 
 <details>
 <summary><strong>Will audio, video and other tasks always keep running?</strong></summary>

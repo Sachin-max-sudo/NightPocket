@@ -16,11 +16,15 @@ NightPocket runs locally. The apps have no sign-in, advertising SDK, analytics s
 | Notification policy | The manifest retains support for cleaning up a NightPocket rule from older builds. Version 0.7.0-beta does not activate Do Not Disturb. |
 | Hide overlay windows | Request that Android hide other non-system overlays during Swipe Guard where supported. |
 
-The Android manifest requests no Internet access. The manual checklist stores your selections locally. A copied report can include manufacturer and model, Android version, mode, self-reported panel type and the results you marked.
+The Android manifest requests Internet access solely for the manual Check for Updates action. No background checks or telemetry are enabled. The manual checklist stores your selections locally. A copied report can include manufacturer and model, Android version, mode, self-reported panel type and the results you marked.
+
+## Manual update check
+
+On all platforms, pressing Check for Updates makes an HTTPS request to the official public GitHub release list. No login, account token, device identifier, report, screen or media content is sent; GitHub receives the ordinary network request. NightPocket compares only platform-specific release asset versions and offers to open the official GitHub release page. No automatic file download or installation occurs. Core functionality remains offline.
 
 ## Desktop
 
-On macOS, preferences are stored in local user defaults. The optional report includes your chosen mode, display scope, sleep preference and the notes you enter. The app uses a single registered exit shortcut and does not require Screen Recording access.
+On macOS, preferences are stored in local user defaults. The optional report includes your chosen mode, display scope, sleep preference and the notes you enter. The app uses a single registered exit shortcut and does not require Screen Recording access. On supported Mac configurations, Closed-Lid Awake is optional and uses an explicitly approved signed helper to temporarily manage the sleep override with a bounded timer, battery and thermal checks, and recovery journal. It does not run a lid session merely by launching the app.
 
 On Windows, preferences are stored under `%LOCALAPPDATA%\NightPocketWindowsBeta`. While the shield is active, NightPocket checks the current desktop and foreground window locally to decide when to stop. These checks include identifying common system prompts by process name. The compatibility report includes the OS version, display count, shortcut status and the last stop reason. It omits window titles and process names.
 
