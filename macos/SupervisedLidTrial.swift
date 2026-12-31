@@ -54,7 +54,7 @@ import AppKit
     private func heartbeat(_ id:UUID){
         guard id==token,!ending,let deadline,inProgress else{return}
         let seconds=max(0,Int(ceil(deadline-ProcessInfo.processInfo.systemUptime)))
-        if seconds == 0{stop();return}
+        if seconds == 0{stop(reason:"Timer ended");return}
         guard let service=proxy(id) else{finish(id,"Helper unavailable; recovery requested.");return}
         service.heartbeat{[weak self] active,message in Task{@MainActor in
             guard let self,self.token==id,!self.ending else{return}
@@ -62,13 +62,13 @@ import AppKit
             else{self.finish(id,"Trial ended: "+message+". Verify normal sleep.")}
         }}
     }
-    func stop(){
+    func stop(reason:String="User stopped Closed-Lid"){
         guard let _=connection,!ending else{return}
-        ending=true;let id=token;timer?.invalidate();timer=nil;report("Restoring normal sleep…")
-        guard let service=proxy(id) else{finish(id,"Recovery requested; verify normal sleep.");return}
-        Task{@MainActor in try? await Task.sleep(nanoseconds:5_000_000_000);if self.token==id,self.inProgress{self.finish(id,"Restore reply timed out; helper recovery requested. Verify normal sleep.")}}
+        ending=true;let id=token;timer?.invalidate();timer=nil;report("Restoring normal sleep…");NSLog("Closed-Lid stop requested: %@",reason)
+        guard let service=proxy(id) else{finish(id,"Recovery requested: "+reason+"; verify normal sleep.");return}
+        Task{@MainActor in try? await Task.sleep(nanoseconds:5_000_000_000);if self.token==id,self.inProgress{self.finish(id,"Restore reply timed out after "+reason+"; helper recovery requested. Verify normal sleep.")}}
         service.end{[weak self] ok,message in Task{@MainActor in
-            self?.finish(id,ok ? "Trial ended · "+message+"; physical continuity still needs verification.":"RESTORE NOT CONFIRMED · "+message)
+            self?.finish(id,ok ? "Trial ended · "+reason+" · "+message:"RESTORE NOT CONFIRMED · "+reason+" · "+message)
         }}
     }
     func disconnectForExit(){if inProgress{finish(token,"App closing; helper recovery requested.")}}

@@ -42,6 +42,11 @@ enum UpdateCheckTests {
         do { _ = try UpdateCatalog.latest(from: Data(repeating:0,count:UpdateCatalog.limit+1)); preconditionFailure("oversize accepted") } catch { count+=1 }
         do { _ = try UpdateCatalog.latest(from: JSONSerialization.data(withJSONObject:Array(repeating:old,count:11))); preconditionFailure("too many rows accepted") } catch { count+=1 }
         do { _ = try UpdateCatalog.latest(from: Data("bad response".utf8)); preconditionFailure("malformed accepted") } catch { count+=1 }
+        let branded=row("keepmoon-beta",[asset("keepmoon-beta","KeepMoon-Mac-0.2.20-rc.1.dmg"),asset("keepmoon-beta","KeepMoon-Windows-99.0.0.exe")],pre:true)
+        expect(parse([old,new,branded])?.version.description == "0.2.20-rc.1","renamed Mac asset recognized")
+        expect(parse([row("keepmoon-beta",[asset("keepmoon-beta","NightPocket-Mac-0.2.20-rc.1.dmg")],pre:true)]) == parse([branded]),"legacy alias equivalent")
+        expect(parse([row("bad-brand",[asset("bad-brand","KeepMoon-Mac-99.0.0.dmg","https://evil.example/KeepMoon-Mac-99.0.0.dmg")])])==nil,"branded asset still requires official URL")
+        expect(parse([row("other-brand",[asset("other-brand","KeepMoon-Android-99.0.0.apk")])])==nil,"other KeepMoon platforms excluded")
         print("PASS \(count) manual update checker fixture assertions (no network)")
     }
 }

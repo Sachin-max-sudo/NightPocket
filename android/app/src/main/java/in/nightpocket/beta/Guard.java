@@ -11,6 +11,7 @@ import static android.view.WindowManager.LayoutParams.*;
 /** Optional, visible Android app pinning. No overlay, FGS or device admin in this mode. */
 public final class Guard extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
+    private final SessionTimer timer=new SessionTimer(ui,this::leave);
     private final PinSession session=new PinSession();
     private ActivityManager am;
     private PowerManager.WakeLock near;
@@ -104,12 +105,13 @@ public final class Guard extends Activity {
         gesture=new ExitGesture(32*getResources().getDisplayMetrics().density);
         black.setOnTouchListener(this::onTouch);
         setContentView(black);
+        timer.start(Main.duration(this));
         PanelAssist.start(QuietSession.GUARD);
         Quiet.start(this,QuietSession.GUARD);
         Immersive.prepare(w.getDecorView());Immersive.onAttach(w.getDecorView());
         if(Main.prefs(this).getBoolean("near",false)&&Main.supported(this)){
             try{
-                near=getSystemService(PowerManager.class).newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,"NightPocket:guard");
+                near=getSystemService(PowerManager.class).newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,"KeepMoon:guard");
                 near.acquire();
             }catch(RuntimeException ignored){near=null;}
         }
@@ -152,6 +154,7 @@ public final class Guard extends Activity {
         if(gesture!=null)gesture.cancel();super.onPause();
     }
     private void release(){
+        timer.stop();
         PanelAssist.end(QuietSession.GUARD);
         if(black!=null){ScreenLight.restore(getWindow());black=null;}
         Quiet.end(this,QuietSession.GUARD);

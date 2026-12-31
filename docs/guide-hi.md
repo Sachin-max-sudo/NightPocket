@@ -1,38 +1,28 @@
-# NightPocket कैसे इस्तेमाल करें
+# KeepMoon कैसे इस्तेमाल करें
 
-[English](../README.md) · [सुझाव या रिपोर्ट भेजें](../CONTRIBUTING.md) · [कौन-सी जानकारी सेव होती है](privacy.md)
+[English](../README.md) · [सुझाव या रिपोर्ट](../CONTRIBUTING.md) · [Privacy](privacy.md)
 
-NightPocket चालू ऐप के ऊपर एक काली परत दिखाता है। इससे रात में लेक्चर या पॉडकास्ट सुनते समय रोशनी कम होती है। फ़ोन पर यह परत गलती से होने वाले टच को भी रोकती है। कंप्यूटर पर आप एक मॉनिटर ढककर दूसरे पर काम कर सकते हैं।
+KeepMoon (पहले NightPocket) स्क्रीन पर काली या कम रोशनी वाली परत दिखाता है। यह फ़ोन या कंप्यूटर का सुरक्षा लॉक नहीं है। LCD की बैकलाइट बंद होना ज़रूरी नहीं और कुछ ऐप रुक सकते हैं।
 
-पहले थोड़ी देर के लिए आज़माएँ। कुछ ऐप ढकते ही रुक जाते हैं। LCD की बैकलाइट जलती रह सकती है। निजी जानकारी की सुरक्षा के लिए फ़ोन या कंप्यूटर का अपना लॉक इस्तेमाल करें।
+## Android
 
-## Android फ़ोन
+1. **Screen Mode** में Fullscreen या Classic चुनें। **Session Timer** में Manual या समय चुनें।
+2. **Start black screen** दबाएँ। पहली बार Display over other apps की अनुमति लग सकती है। बाहर आने के लिए दो उँगलियाँ 2 सेकंड स्थिर रखें। ज़रूरत पर Stop नोटिफिकेशन या Power इस्तेमाल करें।
+3. Quick Settings में KeepMoon tile जोड़ें। एक बार दबाने पर Start/Stop, देर तक दबाने पर जहाँ Android/OEM अनुमति दे, Quick Controls खुलेगा। Mode और timer Save करने से अगला सेशन तैयार होगा, अपने-आप शुरू नहीं होगा।
+4. Pocket Sensor वैकल्पिक है। Report में 16 checks और शिकायत का draft फ़ोन पर ही Save होता है। Copy report अपने नियंत्रण में है।
 
-1. NightPocket में **फुलस्क्रीन** चुनें। **अनुमति दें** पर टैप करके **Display over other apps** चालू करें। नोटिफ़िकेशन की अनुमति देने से ज़रूरत पड़ने पर **Stop** बटन मिल सकता है।
-2. **स्क्रीन काली करें** दबाएँ। बाहर निकलने के लिए स्क्रीन के बीच में **दो उँगलियाँ एक साथ 2 सेकंड स्थिर रखें**। ज़रूरत पड़े तो नोटिफ़िकेशन में **Stop** दबाएँ या पावर बटन से फ़ोन को स्लीप करें। स्लीप करने पर वीडियो रुक सकता है।
-3. अब **Quick Settings में जोड़ें** दबाएँ। विकल्प न आए तो Control Center में **Edit** खोलकर NightPocket की टाइल जोड़ें।
-4. अपना वीडियो या दूसरा ऐप खोलें। ऊपर से Quick Settings खोलकर NightPocket दबाएँ। बाहर निकलने पर जाँचें कि ऐप चलता रहा या नहीं।
-
-अगर वीडियो रुकता है तो **क्लासिक** आज़माएँ। अगर ऊपर या नीचे के आइकन दिखते हैं तो **फुलस्क्रीन प्लस** आज़माएँ। फ़ोन हिलाने पर स्क्रीन जगती है तो पहले **पॉकेट सेंसर** बंद करके देखें। **Swipe Guard** इस्तेमाल करने से पहले फ़ोन का Unpin तरीका सीखें। इस मोड में Stop नोटिफ़िकेशन नहीं मिलता।
-
-ऐप अपनी विंडो की ब्राइटनेस कम करने का अनुरोध करता है। बाहर निकलते ही यह अनुरोध हट जाता है। फ़ोन की ऑटो-ब्राइटनेस सेटिंग नहीं बदलती।
-
-**नोटिफ़िकेशन और Control Center** — इस बीटा में आवाज़ और वाइब्रेशन की आपकी सेटिंग बनी रहती है। बैनर फिर भी दिख सकते हैं। Redmi में सिर्फ़ किसी एक ऐप के बैनर छिपाने के लिए उस ऐप की **Floating notifications** सेटिंग देखें। यह बदलाव NightPocket बंद करने के बाद भी रहेगा। **पैनल असिस्ट** गलती से खुले पैनल को बंद करने की कोशिश करता है। HyperOS में दाईं ओर का Control Center फिर भी खुल सकता है।
+Fullscreen में सिस्टम बार छिपाने की कोशिश होती है। Classic में सामान्य सिस्टम बार रहते हैं। Android/HyperOS के notification banners और Control Center फिर भी दिख सकते हैं। KeepMoon फ़ोन की आवाज़, वाइब्रेशन या नोटिफिकेशन सेटिंग नहीं बदलता। Settings में वैकल्पिक Panel Assist के लिए आपकी स्पष्ट Accessibility अनुमति चाहिए।
 
 ## Mac
 
-**Dim** और **1 min** चुनें। मेन्यू बार में चाँद के आइकन से **Start configured shield** दबाएँ। वापस आने के लिए **Control + Option + Command + N** दबाएँ, डबल-क्लिक करें या **Exit NightPocket** चुनें। मुख्य विंडो बंद करने पर ऐप menu bar में रहता है, फिर खोलने पर Dock में दिखता है। स्क्रीन के लिए Black/Dim, अलग Keep Mac Awake, और प्रयोगात्मक Closed-Lid Awake के Linked/Single Mode उपलब्ध हैं। पहले एक मिनट का test करें।
+पहले **Black/Dim** और **1 min** चुनें। Dashboard या menu bar से Start करें; menu origin पर छोटा confirmation दिखता है। Control + Option + Command + N, डबल-क्लिक या Exit से वापस आएँ। Keep Mac Awake अलग switch है। Closed-Lid Awake के Linked/Single विकल्प प्रयोगात्मक हैं और signed helper तथा macOS की अनुमति चाहिए। Mac को हवा लगने दें और केवल निगरानी में छोटा test करें। लंबे समय और हर Mac पर सफलता की गारंटी नहीं है।
 
 ## Windows
 
-एक मॉनिटर और **1 min** चुनें। अपना ऐप खोलकर **Ctrl + Alt + Shift + N** दबाएँ। वापस आने के लिए वही शॉर्टकट दोबारा दबाएँ या माउस का बायाँ बटन 2 सेकंड बिना हिलाए दबाकर रखें। कीबोर्ड की इनपुट पीछे वाले ऐप तक जा सकती है।
+Windows का पिछला NightPocket beta यथावत है; नया Windows EXE इस release में नहीं है। पुराना setup और उसके notes [यहाँ](../windows/README.md) हैं।
 
-## Update कैसे चेक करें
+## Updates और feedback
 
-तीनों apps में **Check for Updates** दबाएँ। यह सिर्फ official NightPocket GitHub release list चेक करता है। उपलब्ध नया version दिखने पर आप खुद official release खोलकर download कर सकते हैं; app अपने-आप install नहीं करता।
+**Check for Updates** दबाने पर official GitHub release list जाँचती है। नया version खुद download/install करें। पुराने updater के लिए repository का नाम नहीं बदला और पुराने नाम वाली डाउनलोड फाइलें byte-identical हैं। [Downloads](https://github.com/Sachin-max-sudo/NightPocket/releases) देखें।
 
-Windows में Closed-Lid Awake के लिए Power Options में lid-close action पहले **Do nothing** होना चाहिए। NightPocket स्वयं स्थायी Windows power setting नहीं बदलता; test के बाद पुरानी setting स्वयं वापस रखें।
-
-## सुझाव और शिकायत
-
-[Feedback](../CONTRIBUTING.md) में **Suggest a feature**, **Report a bug** या **Share a device test** चुनें। हिन्दी में भी लिख सकते हैं। फ़ोन का मॉडल, OS का वर्ज़न और आपने क्या आज़माया, इतना लिखना मददगार है। GitHub पर यह जानकारी सबको दिखेगी। पासवर्ड, निजी मैसेज और फ़ोन नंबर हटा दें।
+[Feedback](../CONTRIBUTING.md) पर सुझाव/bug/device test भेज सकते हैं। GitHub issues सार्वजनिक हैं; निजी जानकारी, पासवर्ड या नोटिफिकेशन का कंटेंट न भेजें।

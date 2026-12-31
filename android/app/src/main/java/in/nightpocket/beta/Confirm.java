@@ -8,7 +8,7 @@ public class Confirm extends Activity {
         super.onCreate(b);
         if(!Shade.active){finish();return;}
         try{
-            new BiometricPrompt.Builder(this).setTitle(Main.hindi(this)?"काली स्क्रीन हटाएँ":"Exit NightPocket")
+            new BiometricPrompt.Builder(this).setTitle(Main.hindi(this)?"काली स्क्रीन हटाएँ":"Exit KeepMoon")
             .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
             .authenticate(signal,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
                 public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){

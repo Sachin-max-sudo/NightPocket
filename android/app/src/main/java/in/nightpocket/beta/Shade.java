@@ -15,6 +15,7 @@ public class Shade extends Service {
     boolean registered;
     PowerManager.WakeLock near;
     final Handler main=new Handler(Looper.getMainLooper());
+    final SessionTimer timer=new SessionTimer(main,this::stopSelf);
     final BroadcastReceiver sleep=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){stopSelf();}
     };
@@ -23,13 +24,13 @@ public class Shade extends Service {
         catch(RuntimeException e){error(c);return false;}
     }
     static void error(Context c){
-        Toast.makeText(c,Main.hindi(c)?"परत शुरू नहीं हुई। NightPocket की अनुमति जाँचें।":"Could not start. Check NightPocket overlay permission.",Toast.LENGTH_LONG).show();
+        Toast.makeText(c,Main.hindi(c)?"परत शुरू नहीं हुई। KeepMoon की अनुमति जाँचें।":"Could not start. Check KeepMoon overlay permission.",Toast.LENGTH_LONG).show();
     }
     public IBinder onBind(Intent i){return null;}
     private Notification notice(){
         String ch="shield";
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(ch,"NightPocket",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(ch,"KeepMoon",NotificationManager.IMPORTANCE_LOW));
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Shade.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this,ch).setSmallIcon(R.drawable.moon).setOngoing(true)
           .setContentTitle(Main.hindi(this)?"काली स्क्रीन चालू है":"Black screen on")
@@ -48,12 +49,13 @@ public class Shade extends Service {
             Context overlay=createDisplayContext(getSystemService(android.hardware.display.DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY)).createWindowContext(TYPE_APPLICATION_OVERLAY,null);
             windows=overlay.getSystemService(WindowManager.class);
             int mode=Modes.get(this);
-            boolean focus=mode==Modes.FULL;
+            boolean focus=ModePolicy.immersive(mode);
             int inputFlags=focus ? FLAG_ALT_FOCUSABLE_IM|FLAG_FULLSCREEN : FLAG_NOT_FOCUSABLE;
             WindowManager.LayoutParams params=new WindowManager.LayoutParams(MATCH_PARENT,MATCH_PARENT,
-                TYPE_APPLICATION_OVERLAY,inputFlags|FLAG_KEEP_SCREEN_ON|FLAG_LAYOUT_IN_SCREEN|FLAG_LAYOUT_NO_LIMITS,PixelFormat.OPAQUE);
-            params.setFitInsetsTypes(0);
-            params.layoutInDisplayCutoutMode=LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                TYPE_APPLICATION_OVERLAY,inputFlags|FLAG_KEEP_SCREEN_ON|(focus?(FLAG_LAYOUT_IN_SCREEN|FLAG_LAYOUT_NO_LIMITS):0),PixelFormat.OPAQUE);
+            // Classic leaves normal system bars/cutouts alone; Fullscreen can request immersive hiding.
+            params.setFitInsetsTypes(focus?0:WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            params.layoutInDisplayCutoutMode=focus?LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS:LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
             ScreenLight.minimum(params);
             layer=new View(overlay){
                 @Override public void onWindowFocusChanged(boolean hasFocus){
@@ -68,12 +70,12 @@ public class Shade extends Service {
             if(focus) Immersive.onAttach(layer);
             IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);
             if(Build.VERSION.SDK_INT>=33)registerReceiver(sleep,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(sleep,f);
-            registered=true;active=true;refresh();
-            PanelAssist.start(QuietSession.OVERLAY);
+            registered=true;active=true;timer.start(Main.duration(this));refresh();
+            if(ModePolicy.panelAssist(mode))PanelAssist.start(QuietSession.OVERLAY);
             Quiet.start(this,QuietSession.OVERLAY);
             if(Main.prefs(this).getBoolean("near",false)&&Main.supported(this)){
                 try{
-                    near=getSystemService(PowerManager.class).newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,"NightPocket:near");
+                    near=getSystemService(PowerManager.class).newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,"KeepMoon:near");
                     near.acquire();
                 }catch(RuntimeException badSensor){
                     Toast.makeText(this,Main.hindi(this)?"सेंसर उपलब्ध नहीं है। काली परत चालू है।":"Sensor unavailable. Black shield active.",Toast.LENGTH_SHORT).show();
@@ -94,7 +96,7 @@ public class Shade extends Service {
             layer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             if(Main.prefs(Shade.this).getBoolean("pin",false)&&Main.secure(Shade.this)){
                 try{startActivity(new Intent(Shade.this,Confirm.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
-                catch(RuntimeException blocked){Toast.makeText(Shade.this,"NightPocket → Stop",Toast.LENGTH_LONG).show();}
+                catch(RuntimeException blocked){Toast.makeText(Shade.this,"KeepMoon → Stop",Toast.LENGTH_LONG).show();}
             }else stopSelf();
         };
         public boolean onTouch(View v,MotionEvent e){
@@ -110,7 +112,7 @@ public class Shade extends Service {
         }
     }
     public void onDestroy(){
-        PanelAssist.end(QuietSession.OVERLAY);
+        timer.stop();        PanelAssist.end(QuietSession.OVERLAY);
         Quiet.end(this,QuietSession.OVERLAY);
         active=false;main.removeCallbacksAndMessages(null);Trigger.endSession();
         if(registered)unregisterReceiver(sleep);

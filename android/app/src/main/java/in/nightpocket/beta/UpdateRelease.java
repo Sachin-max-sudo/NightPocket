@@ -18,7 +18,7 @@ final class UpdateRelease {
     static final String API="https://api.github.com/repos/Sachin-max-sudo/NightPocket/releases?per_page=10";
     static final String REPO="https://github.com/Sachin-max-sudo/NightPocket/releases/";
     static final int MAX_BYTES=2*1024*1024;
-    private static final Pattern ASSET=Pattern.compile("^NightPocket-([0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}(?:-beta(?:\\.[0-9]{1,5})?)?)\\.apk$");
+    private static final Pattern ASSET=Pattern.compile("^(?:NightPocket|KeepMoon)-([0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}(?:-beta(?:\\.[0-9]{1,5})?)?)\\.apk$");
     private static final Pattern VERSION=Pattern.compile("^([0-9]{1,5})\\.([0-9]{1,5})\\.([0-9]{1,5})(?:-beta(?:\\.([0-9]{1,5}))?)?$");
     private static final Pattern TAG=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$");
     static final class Version implements Comparable<Version> {
@@ -90,7 +90,7 @@ final class UpdateRelease {
         connection.setConnectTimeout(7000);connection.setReadTimeout(7000);
         connection.setUseCaches(false);
         // Fixed product-only identifier; no account, device ID, installed version, cookies or other data sent.
-        connection.setRequestProperty("User-Agent","NightPocket-Manual-Update");
+        connection.setRequestProperty("User-Agent","KeepMoon-Manual-Update");
         connection.setRequestProperty("Accept","application/vnd.github+json");
         connection.setRequestProperty("X-GitHub-Api-Version","2022-11-28");
         try{

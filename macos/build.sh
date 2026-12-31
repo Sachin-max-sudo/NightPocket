@@ -8,7 +8,7 @@ APP="$OUT/NightPocket.app"
 [ ! -e "$APP" ] || { echo "Choose a fresh output path";exit 2; }
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT/cache"
 cp Info.plist "$APP/Contents/"
-cp NightPocket.icns "$APP/Contents/Resources/"
+cp KeepMoon.icns "$APP/Contents/Resources/"
 SIGN=${NIGHTPOCKET_SIGNING_IDENTITY:--}
 TEAM=${NIGHTPOCKET_SIGNING_TEAM_ID:-}
 if [[ "$SIGN" == "-" ]]; then

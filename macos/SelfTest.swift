@@ -25,6 +25,7 @@ import SwiftUI
         c.suspendForDisplayTransition();precondition(c.active && c.suspended && !overlay.shown && power.held)
         tick+=5;precondition(!c.resumeAfterDisplayTransition(areas:[],emergencyKeyReady:true));precondition(c.suspended)
         precondition(c.resumeAfterDisplayTransition(areas:a,emergencyKeyReady:true));precondition(c.active && !c.suspended && overlay.shown && c.deadline==original)
+        c.suspendForDisplayTransition();tick+=6;precondition(c.resumeAfterDisplayTransition(areas:a,emergencyKeyReady:true));precondition(c.active && c.deadline==original && power.held);print("PASS repeated linked lid display transitions preserve original timer")
         c.finishLidTrial();precondition(c.active && !c.followsLidTrial);overlay.exit?();precondition(!c.active && !power.held)
         precondition(c.start(options,areas:a,emergencyKeyReady:true,schedule:false,followLidTrial:true));c.suspendForDisplayTransition();c.finishLidTrial();precondition(!c.active && !power.held)
         precondition(c.start(options,areas:a,emergencyKeyReady:true,schedule:false,followLidTrial:true));c.suspendForDisplayTransition();tick+=61;c.tick();precondition(!c.active && !power.held)
@@ -42,6 +43,6 @@ import SwiftUI
         print("PASS timer, emergency readiness, duplicate start, manual exit, failure rollback, power failure, display selection/clamps, simulated sleep cleanup. No live blackout executed.");return true
     }
     static func renderPreview(_ url:URL)->Bool {
-        _=NSApplication.shared;let s=DashboardState(persist:false);s.shortcutReady=true;s.displays=[DisplayArea(id:1,frame:CGRect(x:0,y:0,width:1440,height:900))];let host=NSHostingView(rootView:Dashboard(s:s));host.frame=NSRect(x:0,y:0,width:470,height:745);host.layoutSubtreeIfNeeded();guard let rep=host.bitmapImageRepForCachingDisplay(in:host.bounds) else{return false};host.cacheDisplay(in:host.bounds,to:rep);guard let bytes=rep.representation(using:.png,properties:[:]) else{return false};do {try bytes.write(to:url);return true}catch{return false}
+        _=NSApplication.shared;let s=DashboardState(persist:false);s.shortcutReady=true;s.displays=[DisplayArea(id:1,frame:CGRect(x:0,y:0,width:1440,height:900))];let host=NSHostingView(rootView:Dashboard(s:s));host.frame=NSRect(x:0,y:0,width:470,height:650);host.layoutSubtreeIfNeeded();guard let rep=host.bitmapImageRepForCachingDisplay(in:host.bounds) else{return false};host.cacheDisplay(in:host.bounds,to:rep);guard let bytes=rep.representation(using:.png,properties:[:]) else{return false};do {try bytes.write(to:url);return true}catch{return false}
     }
 }

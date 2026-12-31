@@ -36,7 +36,7 @@ public final class PanelAssist extends AccessibilityService {
         return false;
     }
     private void arm(){
-        if(!enabled(this))return;
+        if(!enabled(this)||!ModePolicy.panelAssist(Modes.get(this)))return;
         try{gate.start(available());}catch(RuntimeException unsupported){gate.stop();}
     }
     @Override protected void onServiceConnected(){
@@ -44,7 +44,7 @@ public final class PanelAssist extends AccessibilityService {
         if(sessions!=0)arm();
     }
     @Override public void onSystemActionsChanged(){
-        if(sessions==0||connected!=this||!enabled(this))return;
+        if(sessions==0||connected!=this||!enabled(this)||!ModePolicy.panelAssist(Modes.get(this)))return;
         try{
             boolean unlocked=getSystemService(PowerManager.class).isInteractive()
                 && !getSystemService(KeyguardManager.class).isKeyguardLocked();

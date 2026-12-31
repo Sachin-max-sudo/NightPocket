@@ -10,7 +10,7 @@ import android.widget.Toast;
 /** All calls on main thread. Use one app-owned DND rule, never alter global DND. */
 final class Quiet {
     private static final String ID="quietId", ENABLED="silenceOptInV5", DIRTY="quietCleanup";
-    private static final String NAME="NightPocket";
+    private static final String NAME="KeepMoon"; // Older owned rules may retain the former display name.
     private static final Uri URI=Uri.parse("condition://in.nightpocket.beta/black");
     private static final QuietSession life=new QuietSession();
     private static NotificationManager manager(Context c){return c.getSystemService(NotificationManager.class);}
@@ -95,7 +95,7 @@ final class Quiet {
         }catch(RuntimeException ignored){}
         if(!ok){
             Main.prefs(c).edit().putBoolean(ENABLED,false).apply();
-            Toast.makeText(c,Main.hindi(c)?"साइलेंट मोड चालू नहीं हुआ। NightPocket में DND जाँचें।":"Silent mode unavailable. Check DND in NightPocket.",Toast.LENGTH_SHORT).show();
+            Toast.makeText(c,Main.hindi(c)?"साइलेंट मोड चालू नहीं हुआ। KeepMoon में DND जाँचें।":"Silent mode unavailable. Check DND in KeepMoon.",Toast.LENGTH_SHORT).show();
         }
     }
     static void end(Context c,int source){

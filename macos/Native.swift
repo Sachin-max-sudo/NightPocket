@@ -1,4 +1,45 @@
 import AppKit
+
+// Same 24x24 filled Moon Power geometry used by KeepMoon Android Quick Settings.
+enum KeepMoonGlyph {
+    @MainActor static func image(size:CGFloat=24,active:Bool=false)->NSImage {
+        let image=NSImage(size:NSSize(width:size,height:size),flipped:true){rect in
+            func point(_ x:CGFloat,_ y:CGFloat)->NSPoint {
+                NSPoint(x:rect.minX+(x*0.88+1.44)*rect.width/24,
+                        y:rect.minY+(y*0.88+1.44)*rect.height/24)
+            }
+            let crescent=NSBezierPath()
+            crescent.move(to:point(9,4.8))
+            crescent.curve(to:point(2,14.3),controlPoint1:point(3.8,6.7),controlPoint2:point(2,10.7))
+            crescent.curve(to:point(12,23),controlPoint1:point(2,19.5),controlPoint2:point(6.5,23))
+            crescent.curve(to:point(22,14.3),controlPoint1:point(17.5,23),controlPoint2:point(22,19.5))
+            crescent.curve(to:point(15,4.8),controlPoint1:point(22,10.7),controlPoint2:point(20.2,6.7))
+            crescent.curve(to:point(19.4,13.4),controlPoint1:point(17.9,7.2),controlPoint2:point(19.4,10.2))
+            crescent.curve(to:point(12,20),controlPoint1:point(19.4,17.5),controlPoint2:point(16.1,20))
+            crescent.curve(to:point(4.6,13.4),controlPoint1:point(7.9,20),controlPoint2:point(4.6,17.5))
+            crescent.curve(to:point(9,4.8),controlPoint1:point(4.6,10.2),controlPoint2:point(6.1,7.2))
+            crescent.close()
+            let bar=NSBezierPath()
+            bar.move(to:point(12,2.2))
+            bar.curve(to:point(13.1,3.4),controlPoint1:point(12.8,2.2),controlPoint2:point(13.1,2.8))
+            bar.line(to:point(13.1,10.2))
+            bar.curve(to:point(12,11.4),controlPoint1:point(13.1,10.9),controlPoint2:point(12.8,11.4))
+            bar.curve(to:point(10.9,10.2),controlPoint1:point(11.2,11.4),controlPoint2:point(10.9,10.9))
+            bar.line(to:point(10.9,3.4))
+            bar.curve(to:point(12,2.2),controlPoint1:point(10.9,2.8),controlPoint2:point(11.2,2.2))
+            bar.close()
+            NSColor.black.setFill();crescent.fill();bar.fill()
+            if active {
+                let a=point(20.5,2.0), b=point(23.5,5.0)
+                NSBezierPath(ovalIn:NSRect(x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y)).fill()
+            }
+            return true
+        }
+        image.isTemplate=true
+        image.accessibilityDescription=active ? "KeepMoon active":"KeepMoon"
+        return image
+    }
+}
 import Carbon.HIToolbox
 import IOKit.pwr_mgt
 
@@ -78,7 +119,7 @@ let stopKeyLabel = ExitShortcut.n.label
     func holdDisplayAwake()->Bool {
         if assertion != 0{return true}
         var value:IOPMAssertionID=0
-        let result=IOPMAssertionCreateWithName(kIOPMAssertionTypeNoDisplaySleep as CFString,IOPMAssertionLevel(kIOPMAssertionLevelOn),"NightPocket: user-started timed visual shield" as CFString,&value)
+        let result=IOPMAssertionCreateWithName(kIOPMAssertionTypeNoDisplaySleep as CFString,IOPMAssertionLevel(kIOPMAssertionLevelOn),"KeepMoon: user-started timed visual shield" as CFString,&value)
         if result==kIOReturnSuccess {assertion=value;return true};return false
     }
     func release(){if assertion != 0 {IOPMAssertionRelease(assertion);assertion=0}}
@@ -89,7 +130,7 @@ let stopKeyLabel = ExitShortcut.n.label
     func start()->Bool {
         if active{return true}
         var value:IOPMAssertionID=0
-        let result=IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,IOPMAssertionLevel(kIOPMAssertionLevelOn),"NightPocket: user-enabled Keep Mac Awake (display may sleep)" as CFString,&value)
+        let result=IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,IOPMAssertionLevel(kIOPMAssertionLevelOn),"KeepMoon: user-enabled Keep Mac Awake (display may sleep)" as CFString,&value)
         guard result==kIOReturnSuccess else{return false}
         assertion=value;return true
     }
@@ -108,7 +149,7 @@ final class ShieldView:NSView {
     static let idleDelay:TimeInterval=0.9
     init(frame:CGRect,mode:ShieldMode,opacity:Double,shortcutLabel:String=stopKeyLabel,exit:@escaping ()->Void){self.mode=mode;self.opacity=opacity;self.exit=exit;super.init(frame:frame)
         wantsLayer=true;layer?.backgroundColor=NSColor.black.withAlphaComponent(opacity).cgColor
-        button=NSButton(title:"Exit NightPocket  ·  \(shortcutLabel)",target:self,action:#selector(stop));button.bezelStyle = .rounded;button.font = .systemFont(ofSize:14,weight:.semibold);button.setAccessibilityLabel("Exit NightPocket visual shield");button.translatesAutoresizingMaskIntoConstraints=false;addSubview(button);button.isHidden=true
+        button=NSButton(title:"Exit KeepMoon  ·  \(shortcutLabel)",target:self,action:#selector(stop));button.bezelStyle = .rounded;button.font = .systemFont(ofSize:14,weight:.semibold);button.setAccessibilityLabel("Exit KeepMoon visual shield");button.translatesAutoresizingMaskIntoConstraints=false;addSubview(button);button.isHidden=true
         NSLayoutConstraint.activate([button.trailingAnchor.constraint(equalTo:trailingAnchor,constant:-18),button.bottomAnchor.constraint(equalTo:bottomAnchor,constant:-18)])
     }
     required init?(coder:NSCoder){nil}

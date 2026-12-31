@@ -1,35 +1,35 @@
-# Privacy and permissions
+# KeepMoon privacy and permissions
 
-[Home](../README.md) · [Device checks](testing.md) · [Feedback](../CONTRIBUTING.md)
+[Home](../README.md) · [Testing](testing.md) · [Feedback](../CONTRIBUTING.md)
 
-NightPocket runs locally. The apps have no sign-in, advertising SDK, analytics service or automatic report upload. They do not capture the screen or collect notification contents. Preferences stay on the device.
+KeepMoon runs locally for its core features. No sign-in, advertisements, analytics or automatic report upload. It does not capture screen contents or collect notification events. Preferences and drafts stay on the device.
 
 ## Android
 
 | Access | Purpose |
 | --- | --- |
-| Display over other apps | Place a touch-sensitive black window over the current app in the three overlay modes. Swipe Guard uses system pinning instead. |
-| Foreground service and notifications | Keep the overlay session visible to the OS and provide a Stop action where notifications are available. |
-| Wake lock | Let the optional Pocket sensor request proximity-based display behaviour on supported phones. |
-| Accessibility, optional on Android 12+ | Panel Assist checks the list of system actions during a session. If the shade dismissal action appears, it can request dismissal. The service cannot retrieve window content, filter keys, perform gestures or take screenshots. |
-| System credential prompt | Optionally verify selected exits. Android performs verification. NightPocket receives the result and never handles the credential. |
-| Notification policy | The manifest retains support for cleaning up a NightPocket rule from older builds. Version 0.7.0-beta does not activate Do Not Disturb. |
-| Hide overlay windows | Request that Android hide other non-system overlays during Swipe Guard where supported. |
+| Display over other apps | Place the touch-sensitive black overlay in Fullscreen or Classic. |
+| Foreground service and notifications | Display an ongoing-shield notification/Stop when available. |
+| Wake lock | Optional proximity sensor display behavior on supported phones. |
+| Accessibility, optional on Android 12+ | Panel Assist can request shade dismissal while Fullscreen runs. It cannot retrieve window contents, filter keys, perform gestures or take screenshots. |
+| System credential prompt | Android handles optional exit verification; no credentials handled by KeepMoon. |
+| Notification policy | Legacy cleanup of an app-owned NightPocket DND rule only; current sessions do not activate DND. |
+| Hide overlay windows | Retained legacy manifest declaration; retired Android pinning mode cannot be started from current UI. |
 
-The Android manifest requests Internet access solely for the manual Check for Updates action. No background checks or telemetry are enabled. The manual checklist stores your selections locally. A copied report can include manufacturer and model, Android version, mode, self-reported panel type and the results you marked.
+Quick Controls is an exported system tile preferences activity protected by Android's BIND_QUICK_SETTINGS_TILE permission; the app does not ask you to grant that permission. It refuses edits while locked or active. No black screen starts merely by opening it.
+
+**Report & Complaint** stores checklist selections and optional complaint (up to 2,000 characters) locally. Save draft saves the current snapshot only on the phone. Copy report explicitly places app version, manufacturer/model, Android/API, chosen display type, mode, manual outcomes and complaint on the clipboard. No unique device identifier or automatic upload. Avoid personal information. Clipboard history may retain copied text.
 
 ## Manual update check
 
-On all platforms, pressing Check for Updates makes an HTTPS request to the official public GitHub release list. No login, account token, device identifier, report, screen or media content is sent; GitHub receives the ordinary network request. NightPocket compares only platform-specific release asset versions and offers to open the official GitHub release page. No automatic file download or installation occurs. Core functionality remains offline.
+Internet access is used only for the explicit Check for Updates request to the existing official GitHub release listing, with ordinary connection metadata. No device/account identifier, report content, private media, credentials or telemetry sent. The repository slug and old download filename aliases remain to preserve old updater compatibility. You decide whether to open the release page and install.
 
 ## Desktop
 
-On macOS, preferences are stored in local user defaults. The optional report includes your chosen mode, display scope, sleep preference and the notes you enter. The app uses a single registered exit shortcut and does not require Screen Recording access. On supported Mac configurations, Closed-Lid Awake is optional and uses an explicitly approved signed helper to temporarily manage the sleep override with a bounded timer, battery and thermal checks, and recovery journal. It does not run a lid session merely by launching the app.
+macOS preferences stay in local user defaults. KeepMoon does not require Screen Recording access. Closed-Lid Awake requires the optional signed helper with explicit approval, authenticated scope, bounded timer/heartbeat/recovery, and battery and thermal safety checks. The development-signed RC is not notarized. No power session activates merely by opening the dashboard.
 
-On Windows, preferences are stored under `%LOCALAPPDATA%\NightPocketWindowsBeta`. While the shield is active, NightPocket checks the current desktop and foreground window locally to decide when to stop. These checks include identifying common system prompts by process name. The compatibility report includes the OS version, display count, shortcut status and the last stop reason. It omits window titles and process names.
+The previous Windows NightPocket release remains unchanged. Its settings are under `%LOCALAPPDATA%\NightPocketWindowsBeta`; see the [legacy Windows guide](../windows/README.md).
 
 ## Sharing feedback
 
-**Copy report** puts text on your clipboard. Clipboard history or sync may retain it. You choose whether to paste or submit it. GitHub issues are public and show your GitHub username. Review every attachment and remove personal information first.
-
-Use the operating system’s lock when privacy matters. Notification banners and system controls may appear above a shield. A dark window cannot secure an unattended device.
+Public GitHub issues show your GitHub username and attachments. Review copied text and remove private data. No Report draft submission service is connected. Use OS lock for private tasks.

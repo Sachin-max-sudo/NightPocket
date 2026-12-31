@@ -1,38 +1,23 @@
-# Test NightPocket on your device
+# KeepMoon device testing
 
 [Home](../README.md) · [Share results](../CONTRIBUTING.md) · [Privacy](privacy.md)
 
-Start with an ordinary, non-sensitive task. Use a one-minute desktop timer, keep your hands on the device and try the exit before a longer session. Stop testing if recovery is unreliable.
+Start with a one-minute session and an ordinary, non-sensitive task. Verify manual and emergency exit first. Keep the Mac ventilated and supervised during experimental closed-lid tests. Stop if recovery is unreliable.
 
-## What has been checked
-
-| Platform | Automated checks | Still needs a real device |
+| Platform | Verified | Still needs verification |
 | --- | --- | --- |
-| Android | SDK 36 resource linking and Java compilation, DEX generation, four JVM suites | HyperOS behaviour, gesture edges, heads-up banners, app playback, sensor changes and brightness |
-| macOS | Apple Silicon compilation, local signature verification, session/lid recovery and updater tests | Visible panels, keyboard shortcut conflicts, sleep, Spaces, playback and multiple monitors |
-| Windows | x64 cross-build, policy, pointer and updater assertions | WinForms UI, real input, display scaling, monitor changes, lock and playback |
+| Android 0.7.11-beta | Android SDK compile, signed matching package; nine portable JVM suites; physical Redmi in-place launch, four dashboard rows, timer picker/cancel, prior Report save/reopen and Quick Controls UI | Physical timer expiry, media continuity, sensor, notification banners, calls, alarms and OEM edge behavior across devices |
+| macOS 0.2.23 RC | Apple Silicon compile, signed bundle, isolated AppKit menu prompt fixture, prior timer/power policy, updater and helper recovery tests | Independent real menu interaction, extended closed-lid battery/AC sessions, 30-minute and cross-device hardware tests, Spaces and multi-monitor behavior |
+| Windows previous beta | Existing 0.2.16-beta.1 unchanged | Physical Windows UI/keyboard/display/lid and playback; no new Windows package in this release |
 
-The previous short Mac lid/overlay test was observed on one Apple Silicon device; extended battery and cross-device testing remains necessary. Windows closed-lid mode requires the user to configure its native lid action; no automatic persistent power policy writes. Manual update checks are tested with synthetic release metadata; hardware sign-off does not follow from these tests. These checks cover source behaviour and build output. No battery savings or hardware backlight measurements have been established.
+No battery savings or physical LCD backlight measurements are established. The Mac RC is development-signed and not notarized; do not bypass OS protections. A passing automated test does not establish physical compatibility.
 
-## A short compatibility test
+## Short checklist
 
-| Check | What to do | What to note |
-| --- | --- | --- |
-| First exit | Start the shield and immediately use the documented exit. | Whether the cover vanished and normal brightness returned. |
-| Progress | Start a familiar player or task, note its position, cover it for 20 seconds and exit. | Time advanced, audio continued, playback paused or the app changed. |
-| Accidental input | Tap or click a harmless part of the covered window. | Whether the app underneath reacted. Keep the keyboard idle. |
-| Android movement | With the sensor off, lift the phone without touching its screen. If supported, repeat separately with the sensor on. | Whether the display lit up or the session ended. |
-| Android edges | Swipe once from each top corner. Test a repeat swipe separately. | Which panel appeared and whether it stayed open. Include the Panel Assist setting. |
-| Alerts | Use a non-sensitive test message. Check the banner, sound, vibration and notification list separately. | Whether anything changed during the session or after it ended. Leave critical alarms alone. |
-| Desktop recovery | Let the timer expire. In a separate session switch apps on Windows or change Spaces on Mac. | Whether coverage ended and normal display behaviour returned. |
-| Sleep | After confirming manual exit, try normal system sleep and wake. | Whether the shield ended and whether the original task paused. |
+- Confirm two-finger / shortcut / emergency exit before longer tests.
+- On Android, try Fullscreen and Classic with a harmless playing app. Record progress, gesture/touch behavior, status/nav bars, banners, sound/vibration, and notification list separately. Check pocket sensor only if supported.
+- On Mac, separately verify Black/Dim, timer, menu confirmation and cancel, normal sleep recovery, then short supervised Closed-Lid Awake if supported and authorized.
+- Mark unknown results untested. Avoid inferring electrical display power from a black image.
+- Android: open **Report**, mark checks, optionally write a complaint, **Save draft** locally or **Copy report**. Mac/Windows: use current compatibility/test report tools. Nothing is uploaded automatically.
 
-Mark unknown results as **untested**. LCD panels can still glow under a black image. Avoid inferring electrical power use from appearance.
-
-## Copy a report
-
-- **Android** — Open **Device test**, mark the checks you tried and choose **Copy test report**.
-- **Mac** — Open **Test report**, type brief observations and choose **Copy report**.
-- **Windows** — Choose **Copy compatibility report** and add the results of your manual checks.
-
-Review the text and remove personal information. Use the [device test form](../CONTRIBUTING.md) for general compatibility or the bug form for a specific reproducible problem.
+Use the [device feedback form](../CONTRIBUTING.md) for relevant results. Remove private details before public posting.

@@ -36,6 +36,11 @@ public final class UpdateReleaseTest {
         malformed("{\"message\":\"rate limit\"}");malformed("[{]");malformed("[true,]");malformed("[01]");malformed("[{\"draft\":false,\"draft\":true}]");
         malformed("[".repeat(40)+"]".repeat(40));
         malformed(" ".repeat(UpdateRelease.MAX_BYTES+1));
+        String renamed="KeepMoon-0.7.4-beta.apk";
+        require(UpdateRelease.select("["+release("keepmoon-beta",false,asset(renamed,UpdateRelease.REPO+"download/keepmoon-beta/"+renamed))+"]","0.7.3-beta").version.equals("0.7.4-beta"),"KeepMoon name accepted on legacy repo");
+        require(UpdateRelease.select("["+release("legacy-beta",false,android("legacy-beta","0.7.4-beta"))+"]","0.7.3-beta").version.equals("0.7.4-beta"),"legacy Android name remains accepted");
+        require(select(release("beta-2",false,asset("KeepMoon-Windows-9.9.9-beta.exe",UpdateRelease.REPO+"download/beta-2/KeepMoon-Windows-9.9.9-beta.exe")))==null,"renamed wrong platform");
+        require(select(release("beta-2",false,asset(renamed,"https://github.com/Other/NightPocket/releases/download/beta-2/"+renamed)))==null,"renamed wrong repo");
         System.out.println("UpdateReleaseTest: "+checks+" checks passed");
     }
 }

@@ -33,13 +33,33 @@ final class ClosedLidLease {
             expires=now+duration;lastHeartbeat=now;status="Active";return true
         }catch{_ = recover();status="Start failed; recovery attempted";return false}
     }
+    private func endSafely(_ reason:String) {
+        let restored=recover()
+        status=(restored ? "Restored":status)+" · "+reason
+        NSLog("Closed-Lid lease ended: %@",status)
+    }
     func heartbeat(_ env:LidEnvironment,now:TimeInterval){
-        guard active,allowed(env),now.isFinite else{_ = recover();return}
-        lastHeartbeat=now;check(env,now:now)
+        guard active else{return}
+        // Check the OLD heartbeat window and actual override before refreshing.
+        check(env,now:now)
+        if active {lastHeartbeat=now}
     }
     func check(_ env:LidEnvironment,now:TimeInterval){
         guard let expires,let lastHeartbeat else{return}
-        if !allowed(env) || !now.isFinite || now>=expires || (!env.onAC && expires-now>1800) || now-lastHeartbeat>20 || now<lastHeartbeat {_ = recover()}
+        if !now.isFinite || now<lastHeartbeat {endSafely("Clock invalid");return}
+        if now>=expires {endSafely("Timer ended");return}
+        if now-lastHeartbeat>20 {endSafely("Heartbeat timed out");return}
+        if !env.powerKnown {endSafely("Power source unknown");return}
+        if env.competingOverride {endSafely("Competing sleep app detected or assertion check unavailable");return}
+        if !(40...100).contains(env.batteryPercent) {endSafely("Battery outside safe range");return}
+        if !env.thermalSafe {endSafely("Temperature safeguard");return}
+        if !env.helperApproved || !env.authenticatedClient {endSafely("Client or approval changed");return}
+        if !env.onAC && expires-now>1800 {endSafely("Battery duration exceeds 30 minutes");return}
+        // A lease can be authoritative only while the actual override still matches.
+        // Never re-apply a setting unexpectedly changed by macOS or another app.
+        do {
+            if try backend.read() != .disabled {endSafely("Sleep override no longer active")}
+        } catch {endSafely("Unable to verify sleep override")}
     }
     @discardableResult func recover()->Bool {
         expires=nil;lastHeartbeat=nil

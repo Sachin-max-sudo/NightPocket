@@ -61,8 +61,8 @@ enum UpdateCatalog {
                   let pageURL = URL(string: page),
                   let assets = row["assets"] as? [[String: Any]], assets.count <= 100 else { continue }
             for asset in assets {
-                guard let name = asset["name"] as? String, name.hasPrefix("NightPocket-Mac-"), name.hasSuffix(".dmg"), name.utf8.count <= 120,
-                      let version = UpdateVersion.parse(String(name.dropFirst("NightPocket-Mac-".count).dropLast(".dmg".count))),
+                guard let name = asset["name"] as? String, let prefix = ["KeepMoon-Mac-", "NightPocket-Mac-"].first(where: {name.hasPrefix($0)}), name.hasSuffix(".dmg"), name.utf8.count <= 120,
+                      let version = UpdateVersion.parse(String(name.dropFirst(prefix.count).dropLast(".dmg".count))),
                       let assetURL = asset["browser_download_url"] as? String,
                       assetURL == repository + "/releases/download/" + tag + "/" + name else { continue }
                 candidates.append(MacUpdate(version: version, isPrerelease: pre || !version.prerelease.isEmpty, releaseURL: pageURL))
@@ -99,7 +99,7 @@ final class UpdateRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable
         var request = URLRequest(url: UpdateCatalog.endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         request.httpMethod = "GET"
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("NightPocket", forHTTPHeaderField: "User-Agent")
+        request.setValue("KeepMoon", forHTTPHeaderField: "User-Agent")
         client.dataTask(with: request).resume()
     }
     private func finish(_ result: Result<MacUpdate?, Error>) {

@@ -12,22 +12,28 @@ import android.net.Uri;
 import static android.view.ViewGroup.LayoutParams.*;
 
 public class Main extends Activity {
-    static final int TEXT=0xfff1f6fc, MUTED=0xffa6b9cc, MINT=0xff8ceadc, CARD=0xff121e2d, BG=0xff090f18;
+    static final int TEXT=0xfff1f6fc, MUTED=0xffa6b9cc, MINT=0xff9bcbfa, CARD=0xff152334, BG=0xff090f18;
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("mode",0);}
     static boolean hindi(Context c){return prefs(c).getBoolean("hi",true);}
     String t(String hi,String en){return hindi(this)?hi:en;}
     int d(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
     static final int LINE=0xff233141;
     Button start,tile,quiet,updates;
+    View durationRow;
+    TextView durationLabel;
+    OrbitView orbit;
+    final Handler timerUi=new Handler(Looper.getMainLooper());
+    final Runnable refreshTimer=new Runnable(){public void run(){updateTimer();refreshDashboard();timerUi.postDelayed(this,1000);}};
+    static int duration(Context c){return SessionTiming.valid(prefs(c).getInt("durationMinutes",0));}
     private Thread updateCheck;
     private int updateGeneration;
     TextView quietHint,exit,modeLabel,assistLabel;
     AlertDialog options;
     boolean asked,waitingAccess;
     final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,k)->refresh();
-    @Override protected void onStart(){super.onStart();prefs(this).registerOnSharedPreferenceChangeListener(changes);}
-    @Override protected void onStop(){cancelUpdateCheck();prefs(this).unregisterOnSharedPreferenceChangeListener(changes);super.onStop();}
-    @Override protected void onDestroy(){cancelUpdateCheck();if(options!=null)options.dismiss();super.onDestroy();}
+    @Override protected void onStart(){super.onStart();prefs(this).registerOnSharedPreferenceChangeListener(changes);timerUi.post(refreshTimer);}
+    @Override protected void onStop(){timerUi.removeCallbacks(refreshTimer);cancelUpdateCheck();prefs(this).unregisterOnSharedPreferenceChangeListener(changes);super.onStop();}
+    @Override protected void onDestroy(){timerUi.removeCallbacks(refreshTimer);cancelUpdateCheck();if(options!=null)options.dismiss();super.onDestroy();}
     static boolean supported(Context c){return c.getSystemService(PowerManager.class).isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK);}
     static boolean secure(Context c){return c.getSystemService(KeyguardManager.class).isDeviceSecure();}
     GradientDrawable bg(int color,int radius){
@@ -91,26 +97,24 @@ public class Main extends Activity {
         sw.setOnCheckedChangeListener((b,on)->prefs(this).edit().putBoolean(key,on).apply());
         setting(parent,id,title,sub,available?v->sw.toggle():null,sw);
     }
-    String modeName(int m){
-        switch(m){
-            case Modes.GUARD:return "Swipe Guard  ·  Beta";
-            case Modes.PLUS:return t("फुलस्क्रीन प्लस","Fullscreen Plus");
-            case Modes.CLASSIC:return t("क्लासिक","Classic");
-            default:return t("फुलस्क्रीन","Fullscreen");
-        }
+    String modeName(int m){return ModePolicy.immersive(m)?t("फुलस्क्रीन","Fullscreen"):t("क्लासिक","Classic");}
+    String modeHelp(){
+        return t("फुलस्क्रीन: स्टेटस और नेविगेशन बार छिपाने का प्रयास करता है। गलती से खुला नोटिफिकेशन पैनल बंद करने के लिए वैकल्पिक Panel Assist इस्तेमाल करें। Android के सिस्टम अलर्ट और इशारे फिर भी दिख सकते हैं।\n\nक्लासिक: सामान्य स्टेटस और नेविगेशन बार, नोटिफिकेशन व सिस्टम इशारे रखें। दोनों में मैसेज की आवाज़ और वाइब्रेशन सामान्य रहते हैं।",
+            "Fullscreen: requests hidden status and navigation bars. Optional Panel Assist can dismiss accidental notification-shade openings. Android system alerts and gestures may still appear.\n\nClassic: keeps normal status/navigation bars, notifications and system gestures. Both modes leave notification sound and vibration unchanged.");
     }
     void chooseMode(){
+        if(SessionTimer.active()!=null){toast(t("पहले सेशन बंद करें।","Stop the session first."));return;}
+        String[] choices={t("फुलस्क्रीन · सिस्टम बार छिपाएँ","Fullscreen · Hide system bars"),
+            t("क्लासिक · सामान्य सिस्टम बार","Classic · Normal system bars")};
         new AlertDialog.Builder(this).setTitle(t("स्क्रीन मोड","Screen mode"))
-            .setSingleChoiceItems(new String[]{modeName(0),modeName(1),modeName(2),modeName(3)},Modes.get(this),(dialog,index)->{
-                prefs(this).edit().putInt("modeChoice",index).apply();dialog.dismiss();refresh();
-            }).setNeutralButton(t("अंतर समझें","Compare"),(a,b)->new AlertDialog.Builder(this).setTitle(t("कौन सा मोड चुनें?","Choose a mode"))
-            .setMessage(t("फुलस्क्रीन से शुरू करें। ऊपर आइकन रह जाएँ तो प्लस आज़माएँ। अगर चल रहा ऐप रुकता है तो क्लासिक चुनें। इसमें सिस्टम बार दिख सकते हैं।\n\nSwipe Guard Android से स्क्रीन पिन करने को कहता है। पिछला ऐप रुक सकता है और Control Center फिर भी खुल सकता है।",
-            "Start with Fullscreen. If system bars remain, try Plus. If another app pauses, try Classic. System bars may appear.\n\nSwipe Guard requests Android screen pinning. The previous app may pause and Control Center may still open."))
-            .setPositiveButton(android.R.string.ok,null).show())
+            .setSingleChoiceItems(choices,ModePolicy.index(Modes.get(this)),(dialog,index)->{
+                prefs(this).edit().putInt("modeChoice",ModePolicy.fromIndex(index)).apply();dialog.dismiss();refresh();
+            }).setNeutralButton(t("अंतर समझें","Compare"),(a,b)->new AlertDialog.Builder(this).setTitle(t("स्क्रीन मोड","Screen modes"))
+            .setMessage(modeHelp()).setPositiveButton(android.R.string.ok,null).show())
             .setNegativeButton(android.R.string.cancel,null).show();
     }
     protected void onCreate(Bundle b){
-        super.onCreate(b);waitingAccess=b!=null&&b.getBoolean("waitingAccess",false);
+        super.onCreate(b);Modes.get(this);waitingAccess=b!=null&&b.getBoolean("waitingAccess",false);
         getWindow().setDecorFitsSystemWindows(false);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         scroll.setOnApplyWindowInsetsListener((v,w)->{Insets i=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(i.left,i.top,i.right,i.bottom);return w;});
@@ -121,49 +125,35 @@ public class Main extends Activity {
             page.setPadding(inset,d(10),inset,d(28));
         });
         LinearLayout head=stack(false);
-        ImageView logo=icon(R.drawable.app_icon,0);logo.setScaleX(1.68f);logo.setScaleY(1.68f);
+        ImageView logo=icon(R.drawable.app_icon,0);logo.setScaleX(1f);logo.setScaleY(1f);
         head.addView(logo,d(37),d(37));
-        TextView name=label("NightPocket",23,TEXT,true);name.setLetterSpacing(-.035f);name.setPadding(d(9),0,0,0);
+        TextView name=label("KeepMoon",23,TEXT,true);name.setLetterSpacing(-.035f);name.setPadding(d(9),0,0,0);
         head.addView(name,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
         ImageButton settings=new ImageButton(this);settings.setImageResource(R.drawable.ic_gear);
         settings.setBackground(touch(CARD,24));settings.setContentDescription(t("सेटिंग्स","Settings"));
         settings.setOnClickListener(v->openOptions());head.addView(settings,d(46),d(46));put(page,head,0);
         LinearLayout hero=stack(true);hero.setBackground(bg(0xff101c2b,26));hero.setClipToOutline(true);
-        ImageView lake=icon(R.drawable.dusk,0);lake.setAdjustViewBounds(true);lake.setScaleType(ImageView.ScaleType.FIT_XY);
-        put(hero,lake,0);
+        orbit=new OrbitView(this);put(hero,orbit,12);
         LinearLayout actions=stack(true);actions.setPadding(d(20),0,d(20),d(18));
-        start=button("",true,v->begin());buttonIcon(start,R.drawable.ic_power,BG);put(actions,start,0);
+        start=button("",true,v->startOrStop());buttonIcon(start,R.drawable.ic_power,BG);put(actions,start,0);
         exit=label("",14,0xffc0d0df,false);exit.setGravity(Gravity.CENTER);put(actions,exit,13);
-        put(hero,actions,-20);put(page,hero,16);
+        put(hero,actions,6);put(page,hero,16);
         tile=button(t("Quick Settings में जोड़ें","Add to Quick Settings"),false,v->addTile());
         buttonIcon(tile,R.drawable.ic_tile,MINT);put(page,tile,12);
-        TextView section=label(t("स्क्रीन और टच","Screen & touch"),17,TEXT,true);
-        section.setPadding(d(4),0,0,0);put(page,section,22);
-        LinearLayout card=group();
-        modeLabel=setting(card,R.drawable.ic_mode,t("स्क्रीन मोड","Screen mode"),"",v->chooseMode(),null);
-        setting(card,R.drawable.ic_sun,t("न्यूनतम ब्राइटनेस","Minimum brightness"),
-            t("बाहर निकलते ही पहले जैसी","Restores on exit"),v->lightInfo(),null);
-        assistLabel=setting(card,R.drawable.ic_shield,t("पैनल असिस्ट","Panel Assist"),"",v->panelInfo(),null);
-        boolean ok=supported(this);
-        option(card,R.drawable.ic_sensor,"near",t("पॉकेट सेंसर","Pocket sensor"),
-            ok?t("ढकने पर डिस्प्ले बंद हो सकता है","May turn display off when covered"):t("इस फ़ोन पर उपलब्ध नहीं","Unavailable on this phone"),ok);
-        put(page,card,10);
-        LinearLayout testing=group();
-        setting(testing,R.drawable.ic_shield,t("फ़ोन का टेस्ट","Device test"),
-            t("ब्लैक स्क्रीन, आवाज़ और कंट्रोल सेंटर की जाँच","Check screen, alerts and Control Center"),v->DeviceCheck.show(this),null);
-        setting(testing,R.drawable.ic_mode,t("असली डिस्प्ले ऑफ","True display off"),
-            Build.VERSION.SDK_INT>=35?t("प्रयोगाधीन · फ़ोन पर टेस्ट बाकी","Experimental · hardware test pending"):
-                t("इस Android पर सत्यापित नहीं","Not verified on this Android"),v->DeviceCheck.advancedInfo(this),null);
-        put(page,testing,12);
-        LinearLayout updateCard=group();
-        updates=button(t("अपडेट जाँचें","Check for Updates"),false,v->checkUpdates());
-        buttonIcon(updates,R.drawable.ic_arrow,MINT);put(updateCard,updates,0);
-        TextView updateHint=label(t("सिर्फ़ आपके दबाने पर GitHub से नए वर्ज़न की जानकारी। डाउनलोड और इंस्टॉल आपके नियंत्रण में हैं।",
-            "Only checks GitHub when you tap. You choose whether to download and install."),13,MUTED,false);
-        updateHint.setPadding(d(16),0,d(16),d(13));put(updateCard,updateHint,0);put(page,updateCard,12);
-
-        TextView hint=label(t("दूसरे ऐप के ऊपर इस्तेमाल के लिए Quick Settings में NightPocket दबाएँ।","Tap NightPocket in Quick Settings to use it over another app."),13,MUTED,false);
-        hint.setPadding(d(5),0,d(5),0);put(page,hint,16);
+        TextView hint=label(t("दूसरे ऐप पर इस्तेमाल करने के लिए Quick Settings में KeepMoon दबाएँ।","Use the KeepMoon tile to start over another app."),13,MUTED,false);
+        hint.setGravity(Gravity.CENTER);hint.setPadding(d(5),0,d(5),0);put(page,hint,10);
+        LinearLayout essentials=group();
+        modeLabel=setting(essentials,R.drawable.ic_mode,t("स्क्रीन मोड","Screen mode"),"",v->chooseMode(),null);
+        durationLabel=setting(essentials,R.drawable.ic_timer,t("सेशन टाइमर","Session timer"),"",v->chooseDuration(),null);
+        durationRow=essentials.getChildAt(essentials.getChildCount()-1);
+        boolean sensor=supported(this);
+        option(essentials,R.drawable.ic_sensor,"near",t("पॉकेट सेंसर","Pocket sensor"),sensor?
+            t("ढकने पर डिस्प्ले बंद हो सकता है","May turn display off when covered"):t("इस फ़ोन पर उपलब्ध नहीं","Unavailable on this phone"),sensor);
+        setting(essentials,R.drawable.ic_shield,t("रिपोर्ट","Report"),
+            t("फ़ोन टेस्ट और शिकायत","Device checks and complaint"),v->DeviceCheck.show(this),null);
+        put(page,essentials,18);
+        Button about=button(t("About KeepMoon","About KeepMoon"),false,v->showAbout());
+        about.setTextColor(MUTED);about.setBackground(touch(Color.TRANSPARENT,15));put(page,about,16);
         refresh();
         if((b!=null&&b.getBoolean("options"))||NotificationManager.ACTION_AUTOMATIC_ZEN_RULE.equals(getIntent().getAction()))page.post(this::openOptions);
     }
@@ -173,7 +163,7 @@ public class Main extends Activity {
         if(updates!=null){updates.setEnabled(true);updates.setText(t("अपडेट जाँचें","Check for Updates"));}
     }
     private void checkUpdates(){
-        if(updateCheck!=null||isFinishing()||isDestroyed())return;
+        if(updates==null||updateCheck!=null||isFinishing()||isDestroyed())return;
         String installed;
         try{installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
         catch(PackageManager.NameNotFoundException e){toast(t("ऐप वर्ज़न नहीं मिला।","App version unavailable."));return;}
@@ -185,7 +175,7 @@ public class Main extends Activity {
             try{result=UpdateRelease.check(local);}catch(Exception e){failed=true;}
             final UpdateRelease.Result found=result;final boolean error=failed;
             runOnUiThread(()->{
-                if(generation!=updateGeneration||isFinishing()||isDestroyed())return;
+                if(generation!=updateGeneration||updates==null||isFinishing()||isDestroyed())return;
                 updateCheck=null;updates.setEnabled(true);updates.setText(t("अपडेट जाँचें","Check for Updates"));
                 AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(t("अपडेट जाँचें","Check for Updates"));
                 if(error){
@@ -205,26 +195,40 @@ public class Main extends Activity {
                         catch(RuntimeException e){toast(t("ब्राउज़र उपलब्ध नहीं है।","No browser available."));}
                     }).setNegativeButton(android.R.string.cancel,null).show();
             });
-        },"NightPocket-update-check");
+        },"KeepMoon-update-check");
         updateCheck.start();
     }
-    private void lightInfo(){
-        new AlertDialog.Builder(this).setTitle(t("न्यूनतम ब्राइटनेस","Minimum brightness"))
-            .setMessage(t("काली स्क्रीन फ़ोन से सबसे कम ब्राइटनेस माँगती है। फ़ोन का स्लाइडर और ऑटो-ब्राइटनेस नहीं बदलते।\n\nदो उँगलियाँ 2 सेकंड रखने या पावर बटन से फ़ोन सुलाने पर यह असर हटता है। ऑटो-ब्राइटनेस रोशनी के हिसाब से बदल सकती है। पावर बटन से चल रहा ऐप रुक सकता है।",
-                "The black window requests the lowest supported brightness. Your slider and automatic brightness setting stay untouched.\n\nExit with two fingers or put the phone to sleep to release it. Adaptive brightness follows ambient light. Power may pause the current app."))
+    private void showAbout(){
+        String version;
+        try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+        catch(PackageManager.NameNotFoundException e){version="";}
+        String details=t("काली स्क्रीन: KeepMoon स्क्रीन पर काली परत लगाता है और सामान्य स्क्रीन टाइमआउट रोकने का अनुरोध करता है। चल रहे ऐप का व्यवहार Android पर निर्भर है। यह फोन लॉक नहीं करता।",
+            "Black screen: KeepMoon places a black shield and asks Android to prevent normal display timeout. Playback depends on Android and the current app. It does not lock the phone.")+"\n\n"+
+            t("Minimum brightness: काली विंडो उपलब्ध सबसे कम ब्राइटनेस माँगती है। आपकी सामान्य स्लाइडर और ऑटो-ब्राइटनेस सेटिंग नहीं बदलती। बाहर निकलने पर अनुरोध हट जाता है।",
+            "Minimum brightness: the black window requests the lowest supported brightness. Your brightness slider and automatic brightness setting are not changed. Exit releases the request.")+"\n\n"+
+            t("True display off: LCD की बैकलाइट बंद होने का दावा नहीं है। OLED पर काले पिक्सल कम ऊर्जा लेते हैं। असली डिस्प्ले पावर ऑफ अभी शोध है, उपलब्ध फीचर नहीं।",
+            "True display off: a black overlay does not prove an LCD backlight is off. Black pixels use less power on OLED. Physical display power-off is research, not an available feature.")+"\n\n"+
+            t("Panel Assist: वैकल्पिक Accessibility सुविधा केवल Fullscreen के दौरान गलती से खुले नोटिफिकेशन पैनल को बंद करने की कोशिश करती है। स्क्रीन, टच या मैसेज नहीं पढ़ती।",
+            "Panel Assist: optional Accessibility feature that tries to dismiss an accidentally opened notification shade in Fullscreen only. It does not read screen contents, touches or messages.")+"\n\n"+
+            modeHelp()+"\n\n"+
+            t("नोटिफिकेशन: Android/HyperOS का बैनर Fullscreen में भी दिख सकता है। KeepMoon वर्तमान में सिर्फ़ सेशन के लिए दूसरे ऐप के बैनर नहीं छिपा सकता। आवाज़, वाइब्रेशन, कॉल, अलार्म और नोटिफिकेशन लिस्ट की सेटिंग नहीं बदलेगा।",
+            "Notifications: Android/HyperOS banners may appear even in Fullscreen. KeepMoon cannot currently hide other apps' banners for just the session. Sound, vibration, calls, alarms and the notification list are left unchanged.")+"\n\n"+
+            t("बाहर निकलें: दो उँगलियाँ 2 सेकंड रखें। ज़रूरत पर Power या Stop नोटिफिकेशन का उपयोग करें। Power दबाने पर मीडिया रुक सकता है।",
+            "Exit: hold two fingers for 2 seconds. Use Power or the Stop notification in an emergency. Power may pause playback.");
+        new AlertDialog.Builder(this).setTitle("KeepMoon "+version).setMessage(details)
             .setPositiveButton(android.R.string.ok,null).show();
     }
     private void panelInfo(){
         if(Build.VERSION.SDK_INT<31){toast(t("Android 12 या नया वर्ज़न चाहिए।","Requires Android 12 or later."));return;}
-        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Panel Assist  ·  Beta")
-            .setMessage(t("काली स्क्रीन पर गलती से खुला पैनल बंद करने के लिए यह वैकल्पिक Accessibility सेवा Android के उपलब्ध सिस्टम कमांड देखती है। पैनल खुलते ही बंद करने का एक अनुरोध भेजती है। खुला रखने के लिए 5 सेकंड के अंदर फिर स्वाइप करें।\n\nयह स्क्रीन का कंटेंट, टच या मैसेज नहीं पढ़ती और कोई डेटा सेव या शेयर नहीं करती। HyperOS का अलग Control Center खुला रह सकता है। पावर बटन और बाहर निकलने का इशारा काम करेंगे।",
-              "This optional accessibility service checks available system actions only during a black screen. When a panel opens accidentally it requests dismissal once. Swipe again within 5 seconds to keep it open.\n\nNo screen contents, touches or messages are read. No event data is stored or shared. HyperOS Control Center may stay open. Power and the exit gesture remain available."))
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(t("Panel Assist · केवल Fullscreen","Panel Assist · Fullscreen only"))
+            .setMessage(t("Fullscreen में गलती से खुला पैनल बंद करने के लिए यह वैकल्पिक Accessibility सेवा Android के उपलब्ध सिस्टम कमांड देखती है। पैनल खुलते ही बंद करने का एक अनुरोध भेजती है। खुला रखने के लिए 5 सेकंड के अंदर फिर स्वाइप करें।\n\nयह स्क्रीन का कंटेंट, टच या मैसेज नहीं पढ़ती और कोई डेटा सेव या शेयर नहीं करती। HyperOS का अलग Control Center खुला रह सकता है। पावर बटन और बाहर निकलने का इशारा काम करेंगे।",
+              "This optional accessibility service checks available system actions only during a Fullscreen black screen. When a panel opens accidentally it requests dismissal once. Swipe again within 5 seconds to keep it open.\n\nNo screen contents, touches or messages are read. No event data is stored or shared. HyperOS Control Center may stay open. Power and the exit gesture remain available."))
             .setNegativeButton(android.R.string.cancel,null);
         if(PanelAssist.enabled(this)||PanelAssist.ready())dialog.setNeutralButton(t("बंद करें","Turn off"),(a,b)->{PanelAssist.disable(this);refresh();});
-        if(!PanelAssist.enabled(this)||!PanelAssist.ready())dialog.setPositiveButton(t("सहमत हूँ","Agree & continue"),(a,b)->{
+        if(ModePolicy.panelAssist(Modes.get(this))&&(!PanelAssist.enabled(this)||!PanelAssist.ready()))dialog.setPositiveButton(t("सहमत हूँ","Agree & continue"),(a,b)->{
             prefs(this).edit().putBoolean("assist",true).apply();
             if(!PanelAssist.ready())try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
-            catch(RuntimeException e){toast("Settings → Accessibility → NightPocket");}
+            catch(RuntimeException e){toast("Settings → Accessibility → KeepMoon");}
             refresh();
         });
         dialog.show();
@@ -238,25 +242,35 @@ public class Main extends Activity {
         top.addView(title,new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));
         Button lang=button(t("English","हिन्दी"),false,v->{prefs(this).edit().putBoolean("hi",!hindi(this)).apply();options.dismiss();recreate();});
         lang.setTextSize(14);top.addView(lang);put(body,top,0);
+        put(body,button(t("Quick Controls · मोड और टाइमर","Quick Controls · Mode & timer"),false,v->openQuickControls()),12);
+        put(body,label(t("स्क्रीन और टच","Screen & touch"),16,TEXT,true),17);
+        LinearLayout screen=group();
+        assistLabel=setting(screen,R.drawable.ic_shield,t("Panel Assist","Panel Assist"),"",v->panelInfo(),null);
+        put(body,screen,8);
+        put(body,label(t("बाहर निकलना","Exit & security"),16,TEXT,true),19);
         boolean locked=secure(this);
         LinearLayout pin=group();option(pin,R.drawable.ic_lock,"pin",t("बाहर निकलते समय PIN","Verify on exit"),locked?
-            t("Swipe Guard में फ़ोन की Unpin सेटिंग लागू होगी।","Swipe Guard uses system unpin settings."):t("पहले स्क्रीन लॉक सेट करें।","Set up a screen lock first."),locked);put(body,pin,14);
+            t("फ़ोन का मौजूदा स्क्रीन लॉक इस्तेमाल होगा।","Uses your existing device screen lock."):t("पहले स्क्रीन लॉक सेट करें।","Set up a screen lock first."),locked);put(body,pin,8);
         put(body,label(t("नोटिफिकेशन","Notifications"),16,TEXT,true),19);
         quietHint=label("",14,MUTED,false);put(body,quietHint,6);
-        put(body,button(t("बैनर की सेटिंग्स","Banner settings"),false,v->banners()),10);
-        put(body,label(t("NightPocket मैसेज की आवाज़ या वाइब्रेशन बंद नहीं करता।","NightPocket does not mute message sounds or vibration."),13,MUTED,false),8);
-        put(body,label("Redmi  /  HyperOS",16,TEXT,true),19);
-        put(body,button(t("Control Center सेटअप","Control Center setup"),false,v->redmi()),10);
+        put(body,label("Redmi / HyperOS",16,TEXT,true),19);
         put(body,button(t("साइड की लाइन और टच का गोला","Sidebar and touch dots"),false,v->phoneHelp()),8);
-        put(body,label(t("काली स्क्रीन फ़ोन लॉक नहीं करती। सिस्टम अलर्ट दिख सकते हैं। Stop से बिना PIN के भी बाहर निकल सकते हैं। चालू ऐप बैटरी इस्तेमाल करेंगे।",
-            "The black screen does not lock your phone. System alerts can appear. The Stop action works without a PIN. Active apps still use power."),13,MUTED,false),18);
+        put(body,label(t("अपडेट","Updates"),16,TEXT,true),19);
+        updates=button(t("अपडेट जाँचें","Check for Updates"),false,v->checkUpdates());
+        buttonIcon(updates,R.drawable.ic_arrow,MINT);put(body,updates,8);
+        put(body,label(t("सिर्फ़ आपके दबाने पर GitHub से जाँच होगी।","Checks GitHub only when tapped."),13,MUTED,false),5);
         put(body,button(t("वापस जाएँ","Done"),true,v->options.dismiss()),16);
         refresh();
         options=new AlertDialog.Builder(this).setView(scroll).create();
-        options.setOnDismissListener(v->{quiet=null;quietHint=null;options=null;});
+        options.setOnDismissListener(v->{cancelUpdateCheck();quiet=null;quietHint=null;assistLabel=null;updates=null;options=null;});
         options.show();
         options.getWindow().setBackgroundDrawable(bg(BG,23));
         options.getWindow().getDecorView().setClipToOutline(true);
+    }
+    private void openQuickControls(){
+        startActivity(new Intent(this,QuickControls.class)
+            .setAction(android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES)
+            .putExtra(Intent.EXTRA_COMPONENT_NAME,new ComponentName(this,Quick.class)));
     }
     protected void onSaveInstanceState(Bundle out){
         out.putBoolean("waitingAccess",waitingAccess);out.putBoolean("options",options!=null&&options.isShowing());
@@ -275,71 +289,6 @@ public class Main extends Activity {
         }
         refresh();
     }
-    private void banners(){
-        boolean silent=Quiet.selected(this);
-        new AlertDialog.Builder(this).setTitle(t("सिर्फ़ ऊपर का बैनर","Only the pop-up banner"))
-            .setMessage((silent?t("आवाज़ के लिए पहले NightPocket का साइलेंट मोड बंद करें।\n\n","Turn off NightPocket silent mode to keep sound.\n\n"):"")+
-                t("Redmi में Settings → Notifications & status bar → Floating notifications खोलें।\n\nजिस ऐप के बैनर छिपाने हैं, सिर्फ़ उसका Floating notifications बंद करें। Allow notifications, Sound और Vibration पहले जैसे रखें। Phone और Clock को न बदलें।\n\nयह बदलाव काली स्क्रीन हटने के बाद भी रहेगा। थोड़ी देर के लिए Hide temporarily दिखे तो उसे चुनें और आते हुए बैनर पर ऊपर स्वाइप करें।",
-                  "Go to Settings → Notifications & status bar → Floating notifications on Redmi.\n\nTurn off only Floating notifications for the apps you choose. Keep Allow notifications, Sound and Vibration unchanged. Leave Phone and Clock alone.\n\nThis setting stays in effect after exit. For a temporary pause, use Hide temporarily if offered and swipe up on an incoming banner."))
-            .setPositiveButton(t("फ़ोन सेटिंग्स","Phone settings"),(a,b)->openSettings())
-            .setNeutralButton(t("ऐप चुनें","Choose app"),(a,b)->chooseBannerApp())
-            .setNegativeButton(android.R.string.cancel,null).show();
-    }
-    private void openSettings(){
-        try{startActivity(new Intent(Settings.ACTION_SETTINGS));}
-        catch(RuntimeException e){toast("Settings → Floating notifications");}
-    }
-    private void chooseBannerApp(){
-        // Static shortcuts only. No installed-app inventory or access to message content.
-        String[] names={"WhatsApp","WhatsApp Business","Telegram","Instagram","Google Messages","Gmail",t("अन्य ऐप","Other apps")};
-        String[] ids={"com.whatsapp","com.whatsapp.w4b","org.telegram.messenger","com.instagram.android","com.google.android.apps.messaging","com.google.android.gm"};
-        new AlertDialog.Builder(this).setTitle(t("सिर्फ़ Floating notifications बंद करें","Turn off only Floating notifications"))
-            .setItems(names,(a,i)->{
-                if(i<ids.length){
-                    try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,ids[i]));return;}
-                    catch(RuntimeException ignored){}
-                }
-                if(Build.VERSION.SDK_INT>=33)try{startActivity(new Intent(Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS));return;}
-                catch(RuntimeException ignored){}
-                openSettings();
-            }).setNegativeButton(android.R.string.cancel,null).show();
-    }
-    private void redmi(){
-        new AlertDialog.Builder(this).setTitle("Redmi  ·  Game Turbo")
-        .setMessage(t("1. Security → Game Turbo में + दबाएँ। Swipe Guard या फुलस्क्रीन प्लस के लिए NightPocket जोड़ें। बाकी मोड में वह ऐप जोड़ें जो आप चला रहे हैं।\n\n2. ⚙ → Game DND → Enhanced experience में Don't open Notification shade दिखे तो चालू करें।\n\n3. ज़रूरत हो तो Game DND में Restrict buttons and gestures आज़माएँ। पहले बिना पिनिंग के बाहर निकलने का तरीका जाँचें।\n\nये सेटिंग दूसरे गेम पर भी लागू हो सकती हैं। HyperOS पर दायाँ Control Center अलग हो सकता है।",
-        "1. In Security → Game Turbo tap +. Add NightPocket for Swipe Guard or Fullscreen Plus. For other modes add the app you are using.\n\n2. Under ⚙ → Game DND → Enhanced experience, try Don't open Notification shade if available.\n\n3. If needed, try Restrict buttons and gestures under Game DND. Test your exit first without pinning.\n\nThese settings can affect other games. The right-side Control Center may behave differently."))
-        .setPositiveButton(t("Security खोलें","Open Security"),(a,b)->{
-            try{
-                Intent i=getPackageManager().getLaunchIntentForPackage("com.miui.securitycenter");
-                if(i==null)throw new ActivityNotFoundException();
-                startActivity(i);
-            }catch(RuntimeException e){toast(t("फ़ोन पर Security → Game Turbo खोलें।","Open Security → Game Turbo on your phone."));}
-        }).setNegativeButton(android.R.string.cancel,null).show();
-    }
-    private void enableQuiet(){
-        if(!Quiet.enable(this)){
-            Quiet.disable(this);
-            new AlertDialog.Builder(this).setTitle("NightPocket · DND")
-                .setMessage(t("साइलेंट मोड शुरू नहीं हुआ। फ़ोन के Do Not Disturb या Modes में NightPocket नियम और अनुमति जाँचें।",
-                 "Could not enable silent mode. Check access and the NightPocket rule in Do Not Disturb or Modes."))
-                .setPositiveButton(android.R.string.ok,null).show();
-        }
-        refresh();
-    }
-    private void toggleQuiet(){
-        if(Quiet.selected(this)&&Quiet.access(this)){
-            Quiet.disable(this);refresh();return;
-        }
-        new AlertDialog.Builder(this).setTitle(t("मैसेज भी साइलेंट करें?","Silence messages too?"))
-            .setMessage(t("काली स्क्रीन के दौरान NightPocket अपना Do Not Disturb नियम चालू करेगा। सामान्य नोटिफिकेशन की आवाज़, वाइब्रेशन और बैनर दबेंगे। मैसेज लिस्ट में रहेंगे। कॉल, अलार्म, मीडिया और प्राथमिकता वाले अलर्ट की अनुमति रहेगी। यह ऐप मैसेज नहीं पढ़ता।\n\nअगली स्क्रीन पर NightPocket को Do Not Disturb की अनुमति दें और वापस आएँ। अगर ऐप अचानक बंद हो और DND रह जाए तो NightPocket दोबारा खोलें।",
-            "During a black screen, NightPocket activates its own Do Not Disturb rule. Ordinary alerts lose sound, vibration and banners but stay in the notification list. Calls, alarms, media and priority alerts are allowed. The app does not read messages.\n\nGrant NightPocket Do Not Disturb access, then return here. If DND remains after an abrupt app stop, reopen NightPocket."))
-            .setPositiveButton(t("साइलेंट मोड चालू करें","Enable silent mode"),(a,b)->{
-                if(Quiet.access(this)){enableQuiet();return;}
-                waitingAccess=true;
-                try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));}
-                catch(RuntimeException e){waitingAccess=false;toast(t("सेटिंग्स में Do Not Disturb access खोजें।","Search Settings for Do Not Disturb access."));}
-            }).setNegativeButton(android.R.string.cancel,null).show();
-    }
     void phoneHelp(){
         new AlertDialog.Builder(this).setTitle(t("Redmi की सेटिंग्स","Redmi settings"))
         .setMessage(t("Game Turbo की लाइन के लिए In-game shortcuts जाँचें। दाईं सफ़ेद लाइन हटाने के लिए Additional settings → Floating windows → Sidebar में Always show बंद करें। ज़रूरत पड़े तो वीडियो और गेम के विकल्प भी जाँचें। इससे दूसरे ऐप में भी शॉर्टकट छिपेगा।\n\nटच का गोला हटाने के लिए Screen Recorder → Show touch gestures बंद करें। बिना रिकॉर्डिंग के भी गोला दिखे तो पहले से चालू Developer options में Show taps जाँचें।",
@@ -349,50 +298,93 @@ public class Main extends Activity {
         }).setNegativeButton(android.R.string.cancel,null).show();
     }
     @Override public void onWindowFocusChanged(boolean focus){
-        super.onWindowFocusChanged(focus);if(focus&&assistLabel!=null)refresh();
+        super.onWindowFocusChanged(focus);if(focus)refresh();
     }
     void refresh(){
-        if(assistLabel==null)return;
-        modeLabel.setText(modeName(Modes.get(this)));
-        assistLabel.setText(Build.VERSION.SDK_INT<31?t("Android 12 से उपलब्ध","Requires Android 12") :
-            !PanelAssist.enabled(this)?t("बंद  ·  गलती से खुला पैनल बंद करें","Off  ·  Dismiss accidental swipes"):
-            PanelAssist.ready()?t("चालू  ·  फिर स्वाइप करें तो खुला रहेगा","On  ·  Swipe again to keep open"):
+        updateTimer();
+        refreshDashboard();
+        if(modeLabel!=null)modeLabel.setText(modeName(Modes.get(this)));
+        if(assistLabel!=null)assistLabel.setText(Build.VERSION.SDK_INT<31?t("Android 12 से उपलब्ध","Requires Android 12") :
+            !ModePolicy.panelAssist(Modes.get(this))?t("Classic में निष्क्रिय","Inactive in Classic"):
+            !PanelAssist.enabled(this)?t("बंद · वैकल्पिक Accessibility अनुमति","Off · Optional Accessibility access"):
+            PanelAssist.ready()?t("चालू · गलती से खुला पैनल बंद करें","On · Dismiss accidental shade"):
                 t("Accessibility में अनुमति बाकी है","Waiting for Accessibility access"));
-        boolean guard=Modes.get(this)==Modes.GUARD;
-        boolean allowed=guard||Settings.canDrawOverlays(this);
-        exit.setText(!allowed?t("दूसरे ऐप्स पर दिखाने की अनुमति दें","Allow display over other apps first"):
-            guard&&secure(this)&&prefs(this).getBoolean("pin",false)?
-            t("Unpin के लिए नीचे से ऊपर स्वाइप करके रोकें","Swipe up and hold to unpin"):
-            t("हटाने के लिए दो उँगलियाँ 2 सेकंड रखें","Hold two fingers for 2 seconds to exit"));
-        start.setText(!allowed?t("अनुमति दें","Allow access"):guard?t("Swipe Guard शुरू करें","Start Swipe Guard"):t("स्क्रीन काली करें","Start black screen"));
-        tile.setEnabled(allowed);tile.setAlpha(allowed?1f:.55f);
         if(quietHint==null)return;
-        boolean enabled=Quiet.selected(this)&&Quiet.access(this);
-        if(quiet!=null)quiet.setText(enabled?t("साइलेंट मोड बंद करें","Turn off silent mode"):t("वैकल्पिक  ·  मैसेज भी साइलेंट करें","Optional  ·  Silence messages too"));
         quietHint.setText(Quiet.pending(this)&&!Shade.active?
-            t("अगर DND रह गया है तो फ़ोन के Modes में NightPocket जाँचें।","If DND remains on, check NightPocket under Modes."):
-            enabled?t("साइलेंट मोड चुना है। काली स्क्रीन पर सामान्य मैसेज की आवाज़ और वाइब्रेशन बंद होंगे।","Silent mode selected. Ordinary message sounds and vibration are suppressed during black screen."):
-            t("आवाज़ और वाइब्रेशन पहले जैसे रहेंगे। बैनर के लिए फ़ोन की सेटिंग बदलें। यह सेटिंग बाहर निकलने पर भी रहेगी।","Sound and vibration stay as configured. Banner visibility is controlled by your phone and persists after exit."));
-        if(enabled && !Quiet.pending(this)){
-            int last=prefs(this).getInt("lastQuiet",0);
-            if(last!=0)quietHint.append(last==1?
-                t("\nपिछली बार Android ने DND नियम सक्रिय बताया था।","\nAndroid reported the rule active last time."):
-                t("\nपिछली बार Android ने DND की पुष्टि नहीं की। Modes में NightPocket जाँचें।","\nLast activation unconfirmed. Check NightPocket under Modes."));
+            t("अगर KeepMoon का पुराना DND नियम रह गया है तो फ़ोन के Modes में जाँचें।","If KeepMoon's old DND rule remains on, check it under phone Modes."):
+            t("आवाज़, वाइब्रेशन और नोटिफिकेशन लिस्ट नहीं बदलते। Android के बैनर Fullscreen में भी दिख सकते हैं। KeepMoon फ़ोन की नोटिफिकेशन सेटिंग नहीं बदलता।","Sound, vibration and notification list remain unchanged. Android banners may appear in Fullscreen. KeepMoon does not change phone notification settings."));
+    }
+    private void refreshDashboard(){
+        if(start==null||exit==null||tile==null)return;
+        boolean active=SessionTimer.active()!=null||Shade.active;
+        boolean allowed=Settings.canDrawOverlays(this);
+        boolean legacyActive=active&&!Shade.active;
+        exit.setText(!allowed?t("दूसरे ऐप्स पर दिखाने की अनुमति दें","Allow display over other apps first"):
+            t("हटाने के लिए दो उँगलियाँ 2 सेकंड रखें","Hold two fingers for 2 seconds to exit"));
+        start.setText(active?(legacyActive?t("स्क्रीन से बाहर निकलें","Exit on black screen"):t("रोकें","Stop")):
+            !allowed?t("अनुमति दें","Allow access"):t("स्क्रीन काली करें","Start black screen"));
+        start.setEnabled(!legacyActive);start.setAlpha(legacyActive?.65f:1f);
+        tile.setEnabled(allowed&&!active);tile.setAlpha(allowed&&!active?1f:.55f);
+    }
+    private void startOrStop(){
+        if(Shade.active){
+            if(prefs(this).getBoolean("pin",false)&&secure(this)){
+                startActivity(new Intent(this,Confirm.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }else stopService(new Intent(this,Shade.class));
+            return;
         }
+        if(SessionTimer.active()!=null)return;
+        begin();
+    }
+    private void chooseDuration(){
+        if(SessionTimer.active()!=null)return;
+        int[] choices=QuickPreferenceModel.PRESETS;
+        String[] labels=new String[choices.length];
+        int checked=-1;
+        for(int i=0;i<choices.length;i++){
+            labels[i]=durationName(choices[i]);
+            if(choices[i]==duration(this))checked=i;
+        }
+        new AlertDialog.Builder(this).setTitle(t("सेशन का समय","Session timer"))
+            .setSingleChoiceItems(labels,checked,(dialog,index)->{
+                prefs(this).edit().putInt("durationMinutes",choices[index]).apply();
+                dialog.dismiss();updateTimer();
+            }).setNeutralButton(t("अपना समय","Custom"),(a,b)->customDuration())
+            .setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void customDuration(){
+        EditText input=new EditText(this);input.setSingleLine(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setHint(t("1–120 मिनट","1–120 minutes"));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(t("सेशन का समय","Session timer"))
+            .setView(input).setPositiveButton(android.R.string.ok,null)
+            .setNegativeButton(android.R.string.cancel,null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(clicked->{
+            try{
+                int n=Integer.parseInt(input.getText().toString());
+                if(n<1||n>SessionTiming.MAX_MINUTES)throw new NumberFormatException();
+                prefs(this).edit().putInt("durationMinutes",n).apply();dialog.dismiss();updateTimer();
+            }catch(NumberFormatException bad){input.setError(t("1–120 चुनें","Choose 1–120"));}
+        }));dialog.show();
+    }
+    private String durationName(int minutes){return minutes==0?t("मैनुअल","Manual"):minutes+t(" मिनट"," min");}
+    private void updateTimer(){
+        if(orbit==null||durationLabel==null||durationRow==null)return;
+        SessionTiming active=SessionTimer.active();
+        int selected=active==null?duration(this):active.minutes;
+        long now=SystemClock.elapsedRealtime();
+        String status=active==null?t("तैयार","Ready"):t("चालू","Active");
+        if(active==null&&!Settings.canDrawOverlays(this))status=t("अनुमति बाकी","Access needed");
+        String time=active!=null&&active.timed()?SessionTiming.format(active.seconds(now)):durationName(selected);
+        orbit.update(status,time,active==null||!active.timed()?1f:active.fraction(now));
+        durationLabel.setText(durationName(selected));
+        durationRow.setEnabled(active==null);
+        durationRow.setAlpha(active==null?1f:.65f);
     }
     void begin(){
-        if(Modes.get(this)==Modes.GUARD){
-            new AlertDialog.Builder(this).setTitle("Swipe Guard")
-            .setMessage(t("Android से NightPocket को पिन करने का अनुरोध होगा। मंज़ूरी के बाद स्क्रीन काली होगी। दूसरा ऐप रुक सकता है।\n\nहटाने के लिए दो उँगलियाँ 2 सेकंड रखें। अगर PIN विकल्प चालू है तो Android का Unpin इस्तेमाल करें। नीचे से ऊपर स्वाइप करके रोकें या Back और Recents साथ दबाकर रखें। फ़ोन अनपिन करने पर लॉक हो सकता है। इस मोड में Stop नोटिफिकेशन नहीं है।",
-            "Confirm the Android screen pinning prompt to start. Other apps may pause.\n\nHold two fingers for 2 seconds to exit. With PIN enabled use Android’s Unpin gesture. Swipe up and hold, or hold Back and Recents. Unpinning may lock your phone. This mode has no Stop notification."))
-            .setPositiveButton(t("आज़माएँ","Try"),(a,b)->{
-                prefs(this).edit().putBoolean("guardReady",true).apply();
-                startActivity(new Intent(this,Guard.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            }).setNegativeButton(android.R.string.cancel,null).show();return;
-        }
         if(!Settings.canDrawOverlays(this)){
             try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
-            catch(Exception e){toast(t("सेटिंग्स में NightPocket के लिए Display over other apps चालू करें।","Enable display over other apps for NightPocket in Settings."));}
+            catch(Exception e){toast(t("सेटिंग्स में KeepMoon के लिए Display over other apps चालू करें।","Enable display over other apps for KeepMoon in Settings."));}
             return;
         }
         if(prefs(this).getBoolean("ready",false)){startShield();return;}
@@ -403,8 +395,7 @@ public class Main extends Activity {
     }
     public void onRequestPermissionsResult(int r,String[] names,int[] results){super.onRequestPermissionsResult(r,names,results);if(r==7)showInstructions();}
     void startShield(){
-        if(Modes.get(this)==Modes.PLUS)startActivity(new Intent(this,Trigger.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        else Shade.begin(this);
+        Shade.begin(this);
     }
     void showInstructions(){
         new AlertDialog.Builder(this).setTitle(t("पहले बाहर निकलना सीखें","Try the exit gesture"))
@@ -414,11 +405,11 @@ public class Main extends Activity {
         .setNegativeButton(android.R.string.cancel,null).show();
     }
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    void manual(){toast(t("Control Center खोलें → Edit → NightPocket जोड़ें।","Open Quick Settings → Edit → Add NightPocket."));}
+    void manual(){toast(t("Control Center खोलें → Edit → KeepMoon जोड़ें।","Open Quick Settings → Edit → Add KeepMoon."));}
     void addTile(){
-        if(!prefs(this).getBoolean(Modes.get(this)==Modes.GUARD?"guardReady":"ready",false)){toast(t("पहले काली स्क्रीन आज़माएँ।","Try the black screen first."));return;}
+        if(!prefs(this).getBoolean("ready",false)){toast(t("पहले काली स्क्रीन आज़माएँ।","Try the black screen first."));return;}
         if(Build.VERSION.SDK_INT<33){manual();return;}
-        try{getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this,Quick.class),"NightPocket",Icon.createWithResource(this,R.drawable.moon),getMainExecutor(),result->{
+        try{getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this,Quick.class),"KeepMoon",Icon.createWithResource(this,R.drawable.moon),getMainExecutor(),result->{
             if(result==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED||result==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
                 tile.setText(t("✓  Quick Settings में है","✓  Added to Quick Settings"));else manual();
         });}catch(RuntimeException e){manual();}

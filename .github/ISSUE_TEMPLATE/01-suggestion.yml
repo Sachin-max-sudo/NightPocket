@@ -1,12 +1,12 @@
 name: Suggest a feature
-description: Share an idea or propose a change to NightPocket.
+description: Share an idea or propose a change to KeepMoon.
 title: "[Idea] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        **What would make NightPocket more useful to you?** English and Hindi are welcome.
+        **What would make KeepMoon more useful to you?** English and Hindi are welcome.
         This will be a public issue. Please leave out private messages, contact details and device identifiers.
   - type: dropdown
     id: platform

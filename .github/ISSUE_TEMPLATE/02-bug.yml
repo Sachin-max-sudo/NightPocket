@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Get back to your screen first.** In the Android overlay, hold two fingers still for two seconds. With Swipe Guard, use Android's unpin action. On Mac press Control + Option + Command + N. On Windows press Ctrl + Alt + Shift + N.
+        **Get back to your screen first.** In the Android overlay, hold two fingers still for two seconds. On Mac press Control + Option + Command + N. On Windows press Ctrl + Alt + Shift + N.
 
         English and Hindi are welcome. Reports are public. Remove personal data and crop screenshots. Do not post passwords, tokens, private notifications or security vulnerabilities here.
   - type: dropdown
@@ -22,7 +22,7 @@ body:
   - type: input
     id: environment
     attributes:
-      label: NightPocket version, OS version and device model
+      label: KeepMoon version, OS version and device model
       placeholder: "0.7.0-beta, Android 16, HyperOS, Redmi Note 14 Pro+"
       description: Do not include a serial number, account name or IMEI. Use “unknown” for missing details.
     validations:

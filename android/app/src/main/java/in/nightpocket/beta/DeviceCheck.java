@@ -6,6 +6,12 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.widget.EditText;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -60,10 +66,20 @@ final class DeviceCheck {
     }
     static void show(Main a){
         SharedPreferences prefs=a.getSharedPreferences(PREF,Context.MODE_PRIVATE);
+        String foundVersion;
+        try{foundVersion=a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}
+        catch(android.content.pm.PackageManager.NameNotFoundException e){foundVersion="Unknown";}
+        final String version=foundVersion;
+        ReportForm form=new ReportForm(new ReportForm.LocalStore(){
+            public String draft(){return prefs.getString("complaint_draft_v1","");}
+            public void putDraft(String value){prefs.edit().putString("complaint_draft_v1",value).apply();}
+            public boolean putSaved(String report){return prefs.edit().putString("last_local_report_v1",report).commit();}
+        });
         ScrollView scroll=new ScrollView(a);
         LinearLayout box=a.stack(true);box.setPadding(a.d(16),a.d(14),a.d(16),a.d(14));box.setBackgroundColor(Main.BG);scroll.addView(box);
-        a.put(box,a.label(a.t("पहले किसी वीडियो पर ब्लैक स्क्रीन चालू करके टेस्ट करें। फिर यहाँ हर नतीजा भरें। रिपोर्ट केवल आपके कॉपी करने पर बाहर जाती है।",
-            "Start the black shield over a video and test these items. Then mark each result here. Nothing is sent automatically."),14,Main.TEXT,false),0);
+        a.put(box,a.label(a.t("ब्लैक स्क्रीन का टेस्ट करके अपने नतीजे भरें।",
+            "Test the black screen and mark your results here."),14,Main.TEXT,false),0);
+        a.put(box,a.label("KeepMoon "+version,14,Main.TEXT,true),8);
         a.put(box,a.label(a.t("फ़ोन","Phone")+": "+Build.MANUFACTURER+" "+Build.MODEL+" · Android "+Build.VERSION.RELEASE,13,Main.MUTED,false),8);
         a.put(box,a.label(a.t("स्क्रीन प्रकार (आपकी जानकारी)","Display type (your selection)"),14,Main.TEXT,true),14);
         String[] displays={"Unknown / पता नहीं","OLED / AMOLED","LCD / LED-backlit LCD"};
@@ -76,22 +92,54 @@ final class DeviceCheck {
                 prefs.getInt(key,0),v->prefs.edit().putInt(KEYS[index],v).apply());
             box.addView(row);
         }
-        a.put(box,a.button(a.t("रिपोर्ट कॉपी करें","Copy test report"),true,v->{
-            StringBuilder report=new StringBuilder("NightPocket 0.7.0-beta — manual device test\n");
-            report.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
-                .append(" | Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
-            int panel=prefs.getInt("panel",0);report.append("Display (self-reported): ").append(displays[Math.max(0,Math.min(panel,2))]).append("\n");
-            report.append("Current mode: ").append(a.modeName(Modes.get(a))).append("\n");
-            for(int i=0;i<KEYS.length;i++)report.append(EN[i]).append(": ").append(result(prefs.getInt(KEYS[i],0))).append("\n");
-            report.append("Manual observations; no measurement of backlight power or battery.");
-            ClipboardManager clipboard=a.getSystemService(ClipboardManager.class);
-            clipboard.setPrimaryClip(ClipData.newPlainText("NightPocket test report",report.toString()));
-            a.toast(a.t("रिपोर्ट कॉपी हो गई।","Test report copied."));
-        }),15);
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle(a.t("फ़ोन कम्पैटिबिलिटी टेस्ट","Device compatibility test")).setView(scroll)
+        a.put(box,a.label(a.t("शिकायत / सुझाव (वैकल्पिक)","Complaint / comments (optional)"),16,Main.TEXT,true),18);
+        EditText complaint=new EditText(a);
+        complaint.setTextColor(Main.TEXT);complaint.setHintTextColor(Main.MUTED);
+        complaint.setGravity(Gravity.TOP|Gravity.START);
+        complaint.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        complaint.setMinLines(4);complaint.setMaxLines(7);
+        complaint.setFilters(new InputFilter[]{new InputFilter.LengthFilter(ReportForm.MAX_COMPLAINT)});
+        complaint.setHint(a.t("दिक्कत बताइए…","Describe the problem…"));
+        complaint.setText(form.complaint());
+        complaint.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            public void onTextChanged(CharSequence value,int start,int before,int count){}
+            public void afterTextChanged(Editable value){form.updateDraft(value.toString());}
+        });
+        a.put(box,complaint,6);
+        a.put(box,a.label(a.t("निजी जानकारी या पासवर्ड न लिखें।",
+            "Avoid personal information or passwords."),13,Main.MUTED,false),4);
+        a.put(box,a.label(a.t("ड्राफ़्ट सिर्फ़ इसी फ़ोन पर रहता है।","Draft stays on this device."),13,Main.MUTED,true),10);
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle(a.t("रिपोर्ट और शिकायत","Report & Complaint")).setView(scroll)
             .setPositiveButton(a.t("बंद करें","Done"),null).create();
+        a.put(box,a.button(a.t("ड्राफ़्ट सेव करें","Save draft"),true,v->{
+            form.updateDraft(complaint.getText().toString());
+            boolean saved=form.saveLocally(checklist(a,prefs,version,displays));
+            if(saved){dialog.dismiss();a.refresh();}
+            else a.toast(a.t("ड्राफ़्ट सेव नहीं हुआ। फिर प्रयास करें।","Could not save draft. Try again."));
+        }),8);
+        a.put(box,a.button(a.t("रिपोर्ट कॉपी करें","Copy report"),false,v->{
+            form.updateDraft(complaint.getText().toString());
+            String report=form.withComplaint(checklist(a,prefs,version,displays));
+            ClipboardManager clipboard=a.getSystemService(ClipboardManager.class);
+            clipboard.setPrimaryClip(ClipData.newPlainText("KeepMoon report",report));
+            a.toast(a.t("रिपोर्ट कॉपी हो गई।","Report copied."));
+        }),8);
         dialog.show();
-        if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(a.bg(Main.BG,23));
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawable(a.bg(Main.BG,23));
+            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+    }
+    private static String checklist(Main a,SharedPreferences prefs,String version,String[] displays){
+        StringBuilder report=new StringBuilder("KeepMoon "+version+" — device report\n");
+        report.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
+            .append(" | Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+        int panel=prefs.getInt("panel",0);report.append("Display (self-reported): ").append(displays[Math.max(0,Math.min(panel,2))]).append("\n");
+        report.append("Current mode: ").append(a.modeName(Modes.get(a))).append("\n");
+        for(int i=0;i<KEYS.length;i++)report.append(EN[i]).append(": ").append(result(prefs.getInt(KEYS[i],0))).append("\n");
+        report.append("Manual observations; no measurement of backlight power or battery.");
+        return report.toString();
     }
     private interface IntAction{void set(int index);}
     private static RadioGroup choices(Main a,String[] values,int selected,IntAction cb){
