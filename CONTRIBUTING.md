@@ -6,19 +6,19 @@ Choose a form below or open **Issues → New issue** on GitHub. A GitHub account
 
 ## Suggest a feature
 
-[Open the suggestion form](https://github.com/Sachin-max-sudo/NightPocket/issues/new?template=01-suggestion.yml)
+[Open the suggestion form](https://github.com/Sachin-max-sudo/KeepMoon/issues/new?template=01-suggestion.yml)
 
 Tell us what you were doing, where the current controls got in the way and how you would like the app to behave. Name the platforms that would benefit.
 
 ## Report a bug
 
-[Open the bug report form](https://github.com/Sachin-max-sudo/NightPocket/issues/new?template=02-bug.yml)
+[Open the bug report form](https://github.com/Sachin-max-sudo/KeepMoon/issues/new?template=02-bug.yml)
 
 Check open issues first. Include your app version, OS, selected mode, steps, expected result and actual result. For a problem with the shield, mention how you exited. Do not repeat a step that made it hard to regain control.
 
 ## Share a device test
 
-[Open the compatibility form](https://github.com/Sachin-max-sudo/NightPocket/issues/new?template=03-device.yml)
+[Open the compatibility form](https://github.com/Sachin-max-sudo/KeepMoon/issues/new?template=03-device.yml)
 
 Both successful and unsuccessful tests help. Follow the [short checklist](docs/testing.md). Review any report copied from the app and paste only the relevant parts. Keep unknown results marked as untested.
 

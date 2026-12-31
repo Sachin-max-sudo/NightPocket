@@ -41,6 +41,36 @@ public final class UpdateReleaseTest {
         require(UpdateRelease.select("["+release("legacy-beta",false,android("legacy-beta","0.7.4-beta"))+"]","0.7.3-beta").version.equals("0.7.4-beta"),"legacy Android name remains accepted");
         require(select(release("beta-2",false,asset("KeepMoon-Windows-9.9.9-beta.exe",UpdateRelease.REPO+"download/beta-2/KeepMoon-Windows-9.9.9-beta.exe")))==null,"renamed wrong platform");
         require(select(release("beta-2",false,asset(renamed,"https://github.com/Other/NightPocket/releases/download/beta-2/"+renamed)))==null,"renamed wrong repo");
+        String currentAsset="KeepMoon-0.7.13-beta.apk";
+        String currentJson="["+release("new",false,asset(currentAsset,UpdateRelease.REPO+"download/new/"+currentAsset)).replace(UpdateRelease.REPO,UpdateRelease.NEW_REPO)+"]";
+        String legacyJson="["+release("old",false,android("old","0.7.13-beta"))+"]";
+        require(UpdateRelease.select(currentJson,"0.7.12-beta").downloadUrl.equals(UpdateRelease.NEW_REPO+"download/new/"+currentAsset),"new canonical KeepMoon path");
+        require(UpdateRelease.select(currentJson.replace("KeepMoon-0.7.13-beta.apk","NightPocket-0.7.13-beta.apk"),"0.7.12-beta")!=null,"legacy filename in new repo");
+        require(UpdateRelease.select(currentJson.replace(UpdateRelease.NEW_REPO+"download/",UpdateRelease.REPO+"download/"),"0.7.12-beta")==null,"mixed repo download rejected");
+        require(UpdateRelease.select(currentJson.replace(UpdateRelease.NEW_REPO,"https://github.com/Other/KeepMoon/releases/"),"0.7.12-beta")==null,"foreign owner rejected");
+        require(UpdateRelease.select(currentJson.replace(UpdateRelease.NEW_REPO,"https://github.com/Sachin-max-sudo/KeepMoonOther/releases/"),"0.7.12-beta")==null,"lookalike repo rejected");
+        require(UpdateRelease.select(currentJson.replace("https://github.com/","http://github.com/"),"0.7.12-beta")==null,"non-HTTPS canonical path rejected");
+        require(UpdateRelease.select(currentJson.replace("new/"+currentAsset,"new/"+currentAsset+"?evil=1"),"0.7.12-beta")==null,"query rejected on new path");
+        require(UpdateRelease.select(currentJson.replace("KeepMoon-0.7.13-beta.apk","KeepMoon-Mac-0.7.13.dmg"),"0.7.12-beta")==null,"new wrong platform");
+        java.util.List<UpdateRelease.Repository> called=new java.util.ArrayList<>();
+        UpdateRelease.Result direct=UpdateRelease.check("0.7.12-beta",repo->{called.add(repo);return new UpdateRelease.Response(200,currentJson);});
+        require(called.equals(java.util.List.of(UpdateRelease.Repository.CURRENT))&&direct!=null,"new first and no fallback");
+        called.clear();
+        UpdateRelease.Result fallback=UpdateRelease.check("0.7.12-beta",repo->{called.add(repo);return repo==UpdateRelease.Repository.CURRENT?new UpdateRelease.Response(404,null):new UpdateRelease.Response(200,legacyJson);});
+        require(called.equals(java.util.List.of(UpdateRelease.Repository.CURRENT,UpdateRelease.Repository.LEGACY))&&fallback.downloadUrl.startsWith(UpdateRelease.REPO),"404 only fallback to fixed legacy endpoint");
+        for(int status:new int[]{301,302,307,308,401,403,429,500}){
+            called.clear();try{UpdateRelease.check("0.7.12-beta",repo->{called.add(repo);return new UpdateRelease.Response(status,null);});throw new AssertionError("unexpected fallback for "+status);}
+            catch(IOException expected){require(called.equals(java.util.List.of(UpdateRelease.Repository.CURRENT)),"reject redirect or non-404: "+status);}
+        }
+        called.clear();
+        try{UpdateRelease.check("0.7.12-beta",repo->{called.add(repo);if(repo==UpdateRelease.Repository.CURRENT)return new UpdateRelease.Response(404,null);return new UpdateRelease.Response(301,null);});throw new AssertionError("legacy redirect accepted");}
+        catch(IOException expected){require(called.equals(java.util.List.of(UpdateRelease.Repository.CURRENT,UpdateRelease.Repository.LEGACY)),"legacy redirect rejected");}
+        called.clear();
+        try{UpdateRelease.check("0.7.12-beta",repo->{called.add(repo);throw new IOException("network");});throw new AssertionError("network accepted");}
+        catch(IOException expected){require(called.equals(java.util.List.of(UpdateRelease.Repository.CURRENT)),"network failure does not fallback");}
+        called.clear();
+        require(UpdateRelease.check("0.7.12-beta",repo->{called.add(repo);return new UpdateRelease.Response(200,"[]");})==null&&called.size()==1,"valid empty new repo doesn't fallback");
+        require(UpdateRelease.Repository.CURRENT.api.equals(UpdateRelease.NEW_API)&&UpdateRelease.Repository.LEGACY.api.equals(UpdateRelease.API),"fixed known endpoints only");
         System.out.println("UpdateReleaseTest: "+checks+" checks passed");
     }
 }

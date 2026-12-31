@@ -47,6 +47,33 @@ enum UpdateCheckTests {
         expect(parse([row("keepmoon-beta",[asset("keepmoon-beta","NightPocket-Mac-0.2.20-rc.1.dmg")],pre:true)]) == parse([branded]),"legacy alias equivalent")
         expect(parse([row("bad-brand",[asset("bad-brand","KeepMoon-Mac-99.0.0.dmg","https://evil.example/KeepMoon-Mac-99.0.0.dmg")])])==nil,"branded asset still requires official URL")
         expect(parse([row("other-brand",[asset("other-brand","KeepMoon-Android-99.0.0.apk")])])==nil,"other KeepMoon platforms excluded")
+        let legacy=UpdateCatalog.legacyRepository
+        let legacyName="NightPocket-Mac-0.2.24-rc.1.dmg"
+        let legacyRow=row("move",[asset("move",legacyName,legacy+"/releases/download/move/"+legacyName)],pre:true,page:legacy+"/releases/tag/move")
+        let canonicalName="KeepMoon-Mac-0.2.24-rc.1.dmg"
+        let canonicalRow=row("move",[asset("move",canonicalName)],pre:true)
+        func sourceParse(_ rows:[[String:Any]],_ source:URL)->MacUpdate? { try! UpdateCatalog.latest(from:JSONSerialization.data(withJSONObject:rows),source:source) }
+        expect(parse([canonicalRow])?.releaseURL.absoluteString==repo+"/releases/tag/move","canonical after rename")
+        expect(sourceParse([legacyRow],UpdateCatalog.legacyEndpoint)?.version.description=="0.2.24-rc.1","legacy fallback before rename")
+        expect(parse([legacyRow])==nil,"canonical endpoint rejects stale legacy release paths")
+        expect(sourceParse([legacyRow,canonicalRow],UpdateCatalog.legacyEndpoint)?.releaseURL.absoluteString==repo+"/releases/tag/move","canonical page preferred at equal version")
+        expect(sourceParse([row("move",[asset("move",legacyName)],page:legacy+"/releases/tag/move")],UpdateCatalog.legacyEndpoint)==nil,"mixed release and asset repositories rejected")
+        expect(sourceParse([row("move",[asset("move",canonicalName)],page:"https://github.com/other/KeepMoon/releases/tag/move")],UpdateCatalog.legacyEndpoint)==nil,"other owner rejected")
+        expect(sourceParse([row("move",[asset("move",canonicalName)],page:"https://github.com/Sachin-max-sudo/KeepMoon.evil/releases/tag/move")],UpdateCatalog.legacyEndpoint)==nil,"lookalike repository rejected")
+        expect(UpdateCatalog.fallback(from:UpdateCatalog.endpoint,status:404,used:false)==UpdateCatalog.legacyEndpoint,"canonical 404 fallback")
+        expect(UpdateCatalog.fallback(from:UpdateCatalog.endpoint,status:403,used:false)==nil,"forbidden not fallback")
+        expect(UpdateCatalog.fallback(from:UpdateCatalog.endpoint,status:429,used:false)==nil,"rate limit not fallback")
+        expect(UpdateCatalog.fallback(from:UpdateCatalog.endpoint,status:404,used:true)==nil,"one fallback only")
+        expect(UpdateCatalog.fallback(from:UpdateCatalog.legacyEndpoint,status:404,used:false)==nil,"legacy cannot bounce")
+        expect(UpdateCatalog.allowRedirect(from:UpdateCatalog.legacyEndpoint,to:UpdateCatalog.endpoint,status:301,used:false),"exact old to new redirect allowed")
+        expect(!UpdateCatalog.allowRedirect(from:UpdateCatalog.endpoint,to:UpdateCatalog.legacyEndpoint,status:301,used:false),"reverse redirect refused")
+        expect(!UpdateCatalog.allowRedirect(from:UpdateCatalog.legacyEndpoint,to:UpdateCatalog.endpoint,status:301,used:true),"redirect loop refused")
+        expect(!UpdateCatalog.allowRedirect(from:UpdateCatalog.legacyEndpoint,to:URL(string:"https://evil.example/repos/Sachin-max-sudo/KeepMoon/releases?per_page=10")!,status:301,used:false),"malicious redirect refused")
+        expect(!UpdateCatalog.allowRedirect(from:UpdateCatalog.legacyEndpoint,to:URL(string:"https://api.github.com/repos/other/KeepMoon/releases?per_page=10")!,status:301,used:false),"redirect other owner refused")
+        expect(!UpdateCatalog.allowRedirect(from:UpdateCatalog.legacyEndpoint,to:URL(string:"http://api.github.com/repos/Sachin-max-sudo/KeepMoon/releases?per_page=10")!,status:301,used:false),"HTTP redirect refused")
+        expect(!UpdateCatalog.allowRedirect(from:UpdateCatalog.legacyEndpoint,to:URL(string:"https://api.github.com/repos/Sachin-max-sudo/KeepMoon/releases?per_page=11")!,status:301,used:false),"modified query refused")
+        expect(!UpdateCatalog.allowRedirect(from:UpdateCatalog.legacyEndpoint,to:URL(string:"https://api.github.com/repositories/123/releases?per_page=10")!,status:301,used:false),"unverified numeric redirect refused")
+        do { _=try UpdateCatalog.latest(from:Data("[]".utf8),source:URL(string:"https://evil.example")!);preconditionFailure("unverified response source accepted") }catch{count+=1}
         print("PASS \(count) manual update checker fixture assertions (no network)")
     }
 }

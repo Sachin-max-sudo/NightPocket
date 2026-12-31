@@ -23,6 +23,6 @@ Windows का पिछला NightPocket beta यथावत है; नय�
 
 ## Updates और feedback
 
-**Check for Updates** दबाने पर official GitHub release list जाँचती है। नया version खुद download/install करें। पुराने updater के लिए repository का नाम नहीं बदला और पुराने नाम वाली डाउनलोड फाइलें byte-identical हैं। [Downloads](https://github.com/Sachin-max-sudo/NightPocket/releases) देखें।
+**Check for Updates** दबाने पर official GitHub release list जाँचती है। नया version खुद download/install करें। नया official repository URL KeepMoon है। नए Android और Mac updater दोनों पुराने और नए official पते संभालते हैं। पुराने apps (Windows समेत) को इस update के लिए manual download लग सकता है। पुराने नाम वाली डाउनलोड फ़ाइलों के bytes वही हैं। [Downloads](https://github.com/Sachin-max-sudo/KeepMoon/releases) देखें।
 
 [Feedback](../CONTRIBUTING.md) पर सुझाव/bug/device test भेज सकते हैं। GitHub issues सार्वजनिक हैं; निजी जानकारी, पासवर्ड या नोटिफिकेशन का कंटेंट न भेजें।

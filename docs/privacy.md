@@ -22,7 +22,7 @@ Quick Controls is an exported system tile preferences activity protected by Andr
 
 ## Manual update check
 
-Internet access is used only for the explicit Check for Updates request to the existing official GitHub release listing, with ordinary connection metadata. No device/account identifier, report content, private media, credentials or telemetry sent. The repository slug and old download filename aliases remain to preserve old updater compatibility. You decide whether to open the release page and install.
+Internet access is used only for the explicit Check for Updates request to the existing official GitHub release listing, with ordinary connection metadata. No device/account identifier, report content, private media, credentials or telemetry sent. The current updater attempts the official KeepMoon endpoint, with explicit fallback only on 404 to the exact previous official NightPocket endpoint. Android rejects redirects; macOS permits only one exact verified legacy-to-canonical redirect. Untrusted URLs are rejected. Older apps may require a manual download. You decide whether to open the release page and install.
 
 ## Desktop
 

@@ -255,7 +255,7 @@ struct Dashboard:View {
                     Text(s.t("Linked: with Black Screen. Single: without Black Screen. Battery sessions up to 30 min, AC up to 120 min.","Linked: Black Screen के साथ। Single: Black Screen के बिना। बैटरी पर 30 मिनट, चार्जर पर 120 मिनट तक।")).font(.caption).foregroundStyle(orbitMuted)
                     Text(s.t("Manual GitHub check only. No automatic download or install.","केवल मैनुअल GitHub जाँच। ऑटो डाउनलोड या इंस्टॉल नहीं।")).font(.caption2).foregroundStyle(orbitMuted)
                 }
-                Text("0.2.23 Release Candidate · No Accessibility or screen-recording permission").font(.caption2).foregroundStyle(orbitMuted)
+                Text("0.2.24 Release Candidate · No Accessibility or screen-recording permission").font(.caption2).foregroundStyle(orbitMuted)
             }.padding(19)
         }.frame(minWidth:430,idealWidth:470,minHeight:560,idealHeight:650)
             .background(RadialGradient(colors:[Color(red:0.11,green:0.18,blue:0.28),orbitInk],center:.top,startRadius:5,endRadius:420))

@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [हिन्दी](../docs/guide-hi.md) · [Privacy](../docs/privacy.md) · [Feedback](../CONTRIBUTING.md)
 
-**0.7.11-beta** · Android 11+ · Java · English and हिन्दी · Release candidate
+**0.7.12-beta** · Android 11+ · Java · English and हिन्दी · Release candidate
 
 KeepMoon places a black, touch-sensitive visual shield over an app. It requests minimum supported window brightness and keeps the display session awake. It does not physically power off every display or guarantee playback. No root, developer options, Shizuku or companion app are required for ordinary use.
 
@@ -24,7 +24,7 @@ The main dashboard **Report** opens a manual 16-check form and optional complain
 
 ## Updates and compatibility
 
-Use **Settings → Check for Updates**. This checks the official public release list only when tapped, compares compatible versions, and opens the official page only if you choose. No automatic installation, download, account or tracking. In-place upgrades preserve the legacy package identifier and matching beta signer; no uninstall should be needed when the installed signature matches. Download the latest APK from [releases](https://github.com/Sachin-max-sudo/NightPocket/releases). A byte-identical legacy filename is provided for old NightPocket clients; choose either APK, not both.
+Use **Settings → Check for Updates**. This checks the official public release list only when tapped, compares compatible versions, and opens the official page only if you choose. No automatic installation, download, account or tracking. In-place upgrades preserve the legacy package identifier and matching beta signer; no uninstall should be needed when the installed signature matches. Download the latest APK from [releases](https://github.com/Sachin-max-sudo/KeepMoon/releases). The updated checker prefers the official KeepMoon endpoint and can fall back to the exact legacy NightPocket endpoint on HTTP 404 only. Redirects and untrusted URLs are rejected. Older apps may need to download this release manually; either APK filename has identical bytes.
 
 ## Build and test
 

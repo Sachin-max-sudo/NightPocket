@@ -199,7 +199,7 @@ import ServiceManagement
                 self.updateRequest=nil;self.state.updateChecking=false
                 switch result{
                 case .success(let found):
-                    if let found,let current=UpdateVersion.parse(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.2.23"),found.version>current {
+                    if let found,let current=UpdateVersion.parse(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.2.24"),found.version>current {
                         self.availableUpdate=found;self.state.updateAvailable=true
                         self.state.updateStatus=self.state.t("Update available: ","अपडेट उपलब्ध: ")+found.version.description+(found.isPrerelease ? " · Beta":"")
                     }else if found != nil {

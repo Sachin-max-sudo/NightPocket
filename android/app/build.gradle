@@ -6,8 +6,8 @@ android {
         applicationId 'in.nightpocket.beta'
         minSdk 30
         targetSdk 36
-        versionCode 18
-        versionName '0.7.11-beta'
+        versionCode 19
+        versionName '0.7.12-beta'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

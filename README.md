@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="docs/guide-hi.md"><strong>हिन्दी में पढ़ें</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/Sachin-max-sudo/NightPocket/releases"><strong>Downloads</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Sachin-max-sudo/KeepMoon/releases"><strong>Downloads</strong></a> &nbsp; · &nbsp;
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
   <a href="docs/privacy.md">Privacy</a> &nbsp; · &nbsp;
   <a href="#feedback">Feedback</a>
@@ -16,11 +16,11 @@
 
 | Platform | Current release | Download |
 | --- | --- | --- |
-| [Android 11+](android/README.md) | KeepMoon 0.7.11-beta | [APK](https://github.com/Sachin-max-sudo/NightPocket/releases/download/keepmoon-rc.1/KeepMoon-0.7.11-beta.apk) |
-| [macOS 13+ · Apple Silicon](macos/README.md) | KeepMoon 0.2.23 RC | [DMG](https://github.com/Sachin-max-sudo/NightPocket/releases/download/keepmoon-rc.1/KeepMoon-Mac-0.2.23-rc.1.dmg) |
-| [Windows 10/11 · x64](windows/README.md) | Previous NightPocket beta, unchanged | [Previous release](https://github.com/Sachin-max-sudo/NightPocket/releases/tag/beta-2) |
+| [Android 11+](android/README.md) | KeepMoon 0.7.12-beta | [APK](https://github.com/Sachin-max-sudo/KeepMoon/releases/download/keepmoon-rc.2/KeepMoon-0.7.12-beta.apk) |
+| [macOS 13+ · Apple Silicon](macos/README.md) | KeepMoon 0.2.24 RC | [DMG](https://github.com/Sachin-max-sudo/KeepMoon/releases/download/keepmoon-rc.2/KeepMoon-Mac-0.2.24-rc.1.dmg) |
+| [Windows 10/11 · x64](windows/README.md) | Previous NightPocket beta, unchanged | [Previous release](https://github.com/Sachin-max-sudo/KeepMoon/releases/tag/beta-2) |
 
-The latest release updates Android and macOS only. Windows remains the existing 0.2.16-beta.1 package and source until its next update. Earlier releases remain available. Legacy NightPocket filenames are byte-identical duplicates for older in-app update checkers; download only one installer for your platform. The repository URL deliberately stays unchanged to preserve compatibility.
+The latest release updates Android and macOS only. Windows remains the existing 0.2.16-beta.1 package and source until its next update. Earlier releases remain available. Legacy NightPocket filenames are byte-identical compatibility aliases; download only one installer for your platform. The official repository URL is now KeepMoon. Patched Android and macOS updaters recognize both official paths. Older apps (including the unchanged Windows beta) may not follow the GitHub rename redirect and should download this release manually.
 
 Android uses the existing beta signing certificate. The macOS RC is development-signed but not Apple-notarized. Keep security protections enabled, and follow macOS prompts. Physical cross-device tests remain pending; this is not a final hardware-verified stable release.
 
@@ -41,14 +41,14 @@ Android uses the existing beta signing certificate. The macOS RC is development-
 - **macOS:** Black/Dim, chosen display scope, timer and optional sleep prevention. The optional Closed-Lid Awake helper needs explicit macOS approval, power/temperature safeguards and tested recovery. Begin with one minute while present and ventilated. Long-duration and hardware-specific closed-lid behavior are not guaranteed.
 - **Windows:** prior NightPocket release retained as-is. Its native lid-close setting must be configured manually for experimental use.
 
-Use **Check for Updates** when you choose. It reads public GitHub release metadata and offers the official page; no silent download or install. See [platform guides](android/README.md), [testing status](docs/testing.md) and [privacy](docs/privacy.md).
+Use **Check for Updates** when you choose. Current Android and Mac releases try the new KeepMoon endpoint first and can fall back to the exact legacy NightPocket endpoint only if the new repository is not found. Android rejects redirects; macOS permits only one exact legacy-to-canonical redirect. Older versions may need to download this update manually. No silent download or install. See [platform guides](android/README.md), [testing status](docs/testing.md) and [privacy](docs/privacy.md).
 
 ## Feedback
 
 <p align="center">
-  <a href="https://github.com/Sachin-max-sudo/NightPocket/issues/new?template=01-suggestion.yml"><img src="docs/assets/suggest.svg" width="31%" alt="Suggest a feature"></a>
-  &nbsp;<a href="https://github.com/Sachin-max-sudo/NightPocket/issues/new?template=02-bug.yml"><img src="docs/assets/bug.svg" width="31%" alt="Report a bug"></a>
-  &nbsp;<a href="https://github.com/Sachin-max-sudo/NightPocket/issues/new?template=03-device.yml"><img src="docs/assets/device.svg" width="31%" alt="Share a device test"></a>
+  <a href="https://github.com/Sachin-max-sudo/KeepMoon/issues/new?template=01-suggestion.yml"><img src="docs/assets/suggest.svg" width="31%" alt="Suggest a feature"></a>
+  &nbsp;<a href="https://github.com/Sachin-max-sudo/KeepMoon/issues/new?template=02-bug.yml"><img src="docs/assets/bug.svg" width="31%" alt="Report a bug"></a>
+  &nbsp;<a href="https://github.com/Sachin-max-sudo/KeepMoon/issues/new?template=03-device.yml"><img src="docs/assets/device.svg" width="31%" alt="Share a device test"></a>
 </p>
 
 English and हिन्दी are welcome. GitHub issues are public; remove private information before posting. [How to send feedback](CONTRIBUTING.md).

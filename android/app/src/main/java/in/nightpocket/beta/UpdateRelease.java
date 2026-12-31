@@ -17,6 +17,19 @@ import javax.net.ssl.HttpsURLConnection;
 final class UpdateRelease {
     static final String API="https://api.github.com/repos/Sachin-max-sudo/NightPocket/releases?per_page=10";
     static final String REPO="https://github.com/Sachin-max-sudo/NightPocket/releases/";
+    static final String NEW_API="https://api.github.com/repos/Sachin-max-sudo/KeepMoon/releases?per_page=10";
+    static final String NEW_REPO="https://github.com/Sachin-max-sudo/KeepMoon/releases/";
+    enum Repository {
+        CURRENT(NEW_API,NEW_REPO), LEGACY(API,REPO);
+        final String api,web;
+        Repository(String api,String web){this.api=api;this.web=web;}
+    }
+    static final class Response {
+        final int status;
+        final String json;
+        Response(int status,String json){this.status=status;this.json=json;}
+    }
+    interface Fetcher {Response fetch(Repository repo) throws IOException;}
     static final int MAX_BYTES=2*1024*1024;
     private static final Pattern ASSET=Pattern.compile("^(?:NightPocket|KeepMoon)-([0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}(?:-beta(?:\\.[0-9]{1,5})?)?)\\.apk$");
     private static final Pattern VERSION=Pattern.compile("^([0-9]{1,5})\\.([0-9]{1,5})\\.([0-9]{1,5})(?:-beta(?:\\.([0-9]{1,5}))?)?$");
@@ -58,8 +71,13 @@ final class UpdateRelease {
             Object tagObj=release.get("tag_name");
             if(!(tagObj instanceof String)||!TAG.matcher((String)tagObj).matches())continue;
             String tag=(String)tagObj;
-            String page=REPO+"tag/"+tag;
-            if(!page.equals(release.get("html_url")))continue;
+            if(tag.contains(".."))continue;
+            String page=null,web=null;
+            for(Repository repo:Repository.values()){
+                String expected=repo.web+"tag/"+tag;
+                if(expected.equals(release.get("html_url"))){page=expected;web=repo.web;break;}
+            }
+            if(page==null)continue;
             Object assets=release.get("assets");
             if(!(assets instanceof List))continue;
             Object pre=release.get("prerelease");
@@ -74,7 +92,7 @@ final class UpdateRelease {
                 if(!m.matches())continue;
                 String value=m.group(1);
                 Version candidate=Version.parse(value);
-                String download=REPO+"download/"+tag+"/"+name;
+                String download=web+"download/"+tag+"/"+name;
                 if(candidate==null||candidate.compareTo(current)<=0||!download.equals(asset.get("browser_download_url")))continue;
                 if(bestVersion==null||candidate.compareTo(bestVersion)>0){
                     bestVersion=candidate;best=new Result(value,page,download,Boolean.TRUE.equals(pre));
@@ -84,18 +102,32 @@ final class UpdateRelease {
         return best;
     }
     static Result check(String installed) throws IOException {
-        HttpsURLConnection connection=(HttpsURLConnection)new URL(API).openConnection();
+        long deadline=System.nanoTime()+15_000_000_000L;
+        return check(installed,repo->fetch(repo,deadline));
+    }
+    static Result check(String installed,Fetcher fetcher) throws IOException {
+        // Before the public rename the new path returns 404. Never follow redirects,
+        // accept an arbitrary Location header, or fall back on other HTTP/network errors.
+        Response response=fetcher.fetch(Repository.CURRENT);
+        if(response.status==404)response=fetcher.fetch(Repository.LEGACY);
+        if(response.status!=200)throw new IOException("GitHub unavailable");
+        return select(response.json,installed);
+    }
+    private static Response fetch(Repository repo,long deadline) throws IOException {
+        if(Thread.currentThread().isInterrupted()||System.nanoTime()>deadline)throw new IOException("Check timed out");
+        HttpsURLConnection connection=(HttpsURLConnection)new URL(repo.api).openConnection();
         connection.setInstanceFollowRedirects(false);
         connection.setRequestMethod("GET");
-        connection.setConnectTimeout(7000);connection.setReadTimeout(7000);
+        int remaining=(int)Math.max(1,Math.min(7000,(deadline-System.nanoTime())/1_000_000L));
+        connection.setConnectTimeout(remaining);connection.setReadTimeout(remaining);
         connection.setUseCaches(false);
         // Fixed product-only identifier; no account, device ID, installed version, cookies or other data sent.
         connection.setRequestProperty("User-Agent","KeepMoon-Manual-Update");
         connection.setRequestProperty("Accept","application/vnd.github+json");
         connection.setRequestProperty("X-GitHub-Api-Version","2022-11-28");
         try{
-            long deadline=System.nanoTime()+15_000_000_000L;
-            if(connection.getResponseCode()!=200)throw new IOException("GitHub unavailable");
+            int status=connection.getResponseCode();
+            if(status!=200)return new Response(status,null);
             int length=connection.getContentLength();
             if(length>MAX_BYTES)throw new IOException("Response too large");
             try(InputStream stream=connection.getInputStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
@@ -105,7 +137,7 @@ final class UpdateRelease {
                     if(n>MAX_BYTES-bytes.size())throw new IOException("Response too large");
                     bytes.write(chunk,0,n);
                 }
-                return select(bytes.toString(StandardCharsets.UTF_8.name()),installed);
+                return new Response(status,bytes.toString(StandardCharsets.UTF_8.name()));
             }
         }finally{connection.disconnect();}
     }
